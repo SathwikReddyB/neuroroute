@@ -2,6 +2,8 @@
 
 Adaptive inference routing (`SNH-AI-02`) that designs a per-query computation graph across local models and deterministic tools, checks confidence without relying solely on LLM self-ratings, diagnoses *why* weak answers fail, and escalates with only the targeted fix within latency and cost budgets.
 
+**Result summary (60-query frozen `test` split):** NeuroRoute achieves **50/60 (83.3%)** vs **53/60 (88.3%)** for the `fixed` pipeline, with **3.4x lower estimated cost** (`1249.7` vs `4250.8` units) and **2.9x lower p50 latency** (`4.5 s` vs `12.8 s`), while outperforming `always-small` (`34/60`, `56.7%`) and `always-medium` (`37/60`, `61.7%`).
+
 ---
 
 ## Problem & Core Idea: Diagnose, Then Escalate
@@ -85,10 +87,15 @@ flowchart TD
 
 ## Setup & Run Commands
 
-### 1. Prerequisites
+### 1. Prerequisites & Clone
 - Python 3.11 (`python3.11`)
 - [Ollama](https://ollama.com/) running locally (`ollama serve`)
 - [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) on `PATH` (macOS: `brew install tesseract`)
+
+```bash
+git clone https://github.com/SathwikReddyB/new-project.git
+cd new-project
+```
 
 ### 2. Pull local models
 ```bash
@@ -120,17 +127,24 @@ PYTHONPATH=. .venv/bin/streamlit run ui/dashboard.py --server.port 8501
 ```
 Open `http://127.0.0.1:8501`.
 
-### 6. Demo & Benchmark commands
+### 6. Demo & Reproducing the Frozen Benchmark Safely
 ```bash
 # Run the 3 non-eval demo queries (easy, docs, high-risk) twice each via FastAPI
 PYTHONPATH=. .venv/bin/python -m eval.run_demo_queries
 
 # Run the Phase 7 live OCR check across 4 image types
 PYTHONPATH=. .venv/bin/python -m eval.check_phase7_ocr
+```
 
-# Benchmark results for the held-out 60-query test split are already saved in eval/results/.
-# To reproduce on tuning or test:
-PYTHONPATH=. .venv/bin/python -m eval.benchmark --split test
+Saved test results already live in `eval/results/`. Because `eval/benchmark.py` writes outputs to `--out-dir` (defaulting to `eval/results/` relative to its script path) and replay data to `eval/cache/`, reproduce the frozen `test` split in a separate git worktree of tag `phase5-frozen-pre-test` so `main`'s saved results and cache are never overwritten:
+```bash
+git worktree add ../neuroroute-repro phase5-frozen-pre-test
+cd ../neuroroute-repro
+python3.11 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+PYTHONPATH=. .venv/bin/python -m eval.benchmark --split test --out-dir ./repro_results
+cd ../new-project
+git worktree remove ../neuroroute-repro
 ```
 
 ---
@@ -138,6 +152,8 @@ PYTHONPATH=. .venv/bin/python -m eval.benchmark --split test
 ## Held-Out Test Split Results (`n = 60`)
 
 > **Benchmark provenance:** All saved `test` benchmark results in `eval/results/` ([test_report.md](eval/results/test_report.md), [test_summary.json](eval/results/test_summary.json), [test_traces.jsonl](eval/results/test_traces.jsonl)) were generated from frozen git tag **`phase5-frozen-pre-test`** (`e523be2`), **before Phase 7 OCR was added**, with zero post-test tuning.
+>
+> **Benchmark hardware:** Apple M4 (10 CPU cores), 16 GB unified memory (`17,179,869,184` bytes), macOS `27.0.1` (`26A434`), running Ollama locally.
 >
 > **Oracle scope:** The Oracle selects the cheapest passing path per query from 9 static candidate paths (`always-small`, `small+calc`, `retrieval+small`, `retrieval+small+calc`, `always-medium`, `medium+calc`, `retrieval+medium`, `retrieval+medium+calc`, `fixed`; calculator paths run on `math` and `docs`). NeuroRoute can additionally take dynamic `repair:<tier>` and `regenerate_grounded` paths outside this static set.
 
@@ -172,19 +188,20 @@ PYTHONPATH=. .venv/bin/python -m eval.benchmark --split test
 
 ## Limitations (Reported Plainly)
 
-1. **Lower accuracy than the fixed pipeline (`50/60` vs `53/60`):** NeuroRoute trails `fixed` and `retrieval+medium` by **5.0 percentage points** overall (`83.3%` vs `88.3%`), even while cutting mean estimated cost by **3.4x** (`1249.7` vs `4250.8`) and p50 latency by **2.9x** (`4.5 s` vs `12.8 s`). In particular, escalating uncertain `chat` queries (`chat_019`, `chat_024`) to `qwen2.5-coder:7b` lowered `chat` accuracy (`12/15` vs `always-small` `14/15`) because the 7B model is coding-specialized.
-2. **5 wrong answers marked high confidence (`test` split):**
+1. **Lower accuracy than the fixed pipeline (`50/60` vs `53/60`):** NeuroRoute trails `fixed` and `retrieval+medium` by **5.0 percentage points** overall (`83.3%` vs `88.3%`), even while cutting mean estimated cost by **3.4x** (`1249.7` vs `4250.8`) and p50 latency by **2.9x** (`4.5 s` vs `12.8 s`). In particular, escalating uncertain `chat` queries (`chat_019`, `chat_024`) to `qwen2.5-coder:7b` lowered `chat` accuracy (`12/15` vs `always-small` `14/15`), likely because the 7B model is coding-specialized (untested hypothesis).
+2. **Slow tail latency (`p95` `34.8 s` vs `36.4 s` for `fixed`):** Escalating queries through `small` -> tools/verifier -> `medium` brings `p95` total latency (`34,791 ms`) within 4.5% of the `fixed` pipeline (`36,443 ms`), so slow worst-case queries barely improve.
+3. **5 wrong answers marked high confidence (`test` split):**
    - `docs_015` (`conf=0.94`): missed required `eu-central-vela` term.
    - `docs_018` (`conf=0.94`): failed to compute `25,200` accurately.
    - `code_016` (`conf=0.90`): passed visible `example_tests` after `repair:small -> escalate:medium`, failed a hidden edge-case test.
    - `chat_019` (`conf=0.86`): escalated to `medium`, which confidently gave `git checkout -b` instead of `git switch -c`.
    - `chat_024` (`conf=0.86`): escalated to `medium`, which missed `ECDHE`.
-3. **Small, self-made evaluation set:** 100 queries total (`40` tuning, `60` test) across 9 synthetic documents for one fictional company (`VelaGrid Systems`).
-4. **Fixed retrieval probe thresholds can miss paraphrases:** Corpus detection in `ComplexityEstimator` uses fixed `vector_threshold` (`0.68`) and `bm25_threshold` (`5.0` / `10.0`); paraphrased docs queries without matching corpus terms can miss retrieval (as observed when phrasing `"beyond the Growth plan quota"` instead of `"VelaGrid substation overage fee"`).
-5. **Estimated cost units, not money:** Cost is computed from configured per-model token weights (`weight * tokens`), not real API billing or energy consumption.
-6. **Code runner is not a real sandbox:** [app/tools/code_runner.py](app/tools/code_runner.py) runs generated Python in a subprocess inside a temporary directory with a timeout; it does not isolate network, syscalls, or memory via containers/seccomp.
-7. **OCR only — no visual understanding or audio:** Image queries use local Tesseract text extraction ([app/tools/ocr.py](app/tools/ocr.py)) added after the frozen Phase 5 benchmark. Photos, diagrams, charts, spatial reasoning, and audio inputs are not supported.
-8. **No strong external API model configured:** `models.strong.enabled` is `false`; all local runs stop at `medium` (`qwen2.5-coder:7b`) + `verifier` (`llama3.2:3b`).
+4. **Small, self-made evaluation set:** 100 queries total (`40` tuning, `60` test) across 9 synthetic documents for one fictional company (`VelaGrid Systems`).
+5. **Fixed retrieval probe thresholds can miss paraphrases:** Corpus detection in `ComplexityEstimator` uses fixed `vector_threshold` (`0.68`) and `bm25_threshold` (`5.0` / `10.0`); paraphrased docs queries without matching corpus terms can miss retrieval (as observed when phrasing `"beyond the Growth plan quota"` instead of `"VelaGrid substation overage fee"`).
+6. **Estimated cost units, not money:** Cost is computed from configured per-model token weights (`weight * tokens`), not real API billing or energy consumption.
+7. **Code runner is not a real sandbox:** [app/tools/code_runner.py](app/tools/code_runner.py) runs generated Python in a subprocess inside a temporary directory with a timeout; it does not isolate network, syscalls, or memory via containers/seccomp.
+8. **OCR only — no visual understanding or audio:** Image queries use local Tesseract text extraction ([app/tools/ocr.py](app/tools/ocr.py)) added after the frozen Phase 5 benchmark. Photos, diagrams, charts, spatial reasoning, and audio inputs are not supported.
+9. **No strong external API model configured:** `models.strong.enabled` is `false`; all local runs stop at `medium` (`qwen2.5-coder:7b`) + `verifier` (`llama3.2:3b`).
 
 ---
 
