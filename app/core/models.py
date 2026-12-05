@@ -117,6 +117,15 @@ class Estimate(BaseModel):
     risk: RiskLevel
     capabilities: list[str] = Field(default_factory=list)
     reasons: list[str] = Field(default_factory=list)
+    probe_ran: bool = False
+    probe_latency_ms: float = 0.0
+    probe_load_duration_ms: float = 0.0
+    probe_inference_latency_ms: float = 0.0
+    probe_cost_units_estimate: float = 0.0
+    probe_top_vector_score: float = 0.0
+    probe_top_bm25_score: float = 0.0
+    probe_top_doc: str | None = None
+    probe_chunks: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class Node(BaseModel):

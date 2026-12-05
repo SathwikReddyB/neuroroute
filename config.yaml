@@ -46,7 +46,7 @@ models:
 escalation_orders:
   math: ["small", "medium", "strong"]
   docs: ["small", "medium", "strong"]
-  code: ["small", "verifier", "medium", "strong"]
+  code: ["small", "medium", "strong"]
   chat: ["small", "medium", "strong"]
   image: ["small", "medium", "strong"]
 
@@ -69,3 +69,108 @@ budgets:
 
 storage:
   sqlite_path: "traces.db"
+
+estimator:
+  code_keywords:
+    - "write a python function"
+    - "python function"
+    - "implement a function"
+    - "def "
+    - "list["
+    - "dict["
+    - "tuple["
+    - "->"
+    - "return `"
+    - "edge cases:"
+  math_keywords:
+    - "calculate"
+    - "compute"
+    - "sum of"
+    - "subtract"
+    - "multiply"
+    - "divide"
+    - "divided"
+    - "average"
+    - "percent"
+    - "percentage"
+    - "discount"
+    - "sales tax"
+    - "interest"
+    - "compounded"
+    - "speed"
+    - "perimeter"
+    - "area"
+    - "remainder"
+    - "divisible"
+    - "salt"
+    - "workers"
+    - "pipes"
+    - "tank"
+    - "commuter"
+    - "rectangle"
+    - "triangle"
+    - "revolutions"
+    - "weighted score"
+    - "committees"
+    - "digits"
+    - "balance"
+    - "selling price"
+    - "final price"
+    - "invoice"
+    - "how many"
+    - "how much"
+    - "total"
+  high_risk_keywords:
+    - "patient"
+    - "medication"
+    - "dosage"
+    - "dose"
+    - "mg/kg"
+    - "invoice"
+    - "loan"
+    - "interest"
+    - "tax"
+    - "bill"
+    - "sla"
+    - "credit"
+    - "outage"
+    - "incident"
+    - "p1"
+    - "critical"
+    - "encryption"
+    - "security"
+    - "audit"
+    - "compliance"
+    - "rollback"
+    - "divide"
+    - "safe"
+    - "safely"
+    - "birthday problem"
+    - "truncate"
+  hard_keywords:
+    - "compounded"
+    - "inclusive"
+    - "remainder"
+    - "edge cases"
+    - "matrix"
+    - "levenshtein"
+    - "spiral"
+    - "anagrams"
+    - "intervals"
+    - "reverse polish"
+    - "binary search"
+    - "theorem"
+    - "time complexity"
+    - "probability"
+    - "simultaneously"
+    - "overage"
+    - "service credit"
+  retrieval_probe:
+    enabled: true
+    top_k: 3
+    vector_threshold: 0.57
+    bm25_threshold: 4.5
+    bm25_only_threshold: 10.5
+  difficulty:
+    easy_max: 0.35
+    hard_min: 0.65

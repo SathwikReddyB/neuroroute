@@ -45,6 +45,34 @@ class BudgetConfig(BaseModel):
     max_steps: int = Field(default=4, ge=1)
 
 
+class RetrievalProbeConfig(BaseModel):
+    """Thresholds for the corpus relevance probe used to detect docs queries."""
+
+    enabled: bool = True
+    top_k: int = Field(default=3, ge=1)
+    vector_threshold: float = 0.57
+    bm25_threshold: float = 4.5
+    bm25_only_threshold: float = 10.5
+
+
+class DifficultyThresholds(BaseModel):
+    """Difficulty cutoff thresholds."""
+
+    easy_max: float = 0.35
+    hard_min: float = 0.65
+
+
+class EstimatorConfig(BaseModel):
+    """Rule-based estimator keywords and thresholds loaded from config.yaml."""
+
+    code_keywords: list[str] = Field(default_factory=list)
+    math_keywords: list[str] = Field(default_factory=list)
+    high_risk_keywords: list[str] = Field(default_factory=list)
+    hard_keywords: list[str] = Field(default_factory=list)
+    retrieval_probe: RetrievalProbeConfig = Field(default_factory=RetrievalProbeConfig)
+    difficulty: DifficultyThresholds = Field(default_factory=DifficultyThresholds)
+
+
 class StorageConfig(BaseModel):
     """Persistence settings."""
 
@@ -67,6 +95,7 @@ class AppConfig(BaseModel):
         }
     )
     storage: StorageConfig = Field(default_factory=StorageConfig)
+    estimator: EstimatorConfig = Field(default_factory=EstimatorConfig)
     strong_api_key: str | None = None
 
     def get_escalation_order(self, task_type: str) -> list[str]:
