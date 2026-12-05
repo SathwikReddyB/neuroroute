@@ -1,0 +1,57 @@
+ollama:
+  base_url: "http://127.0.0.1:11434"
+  keep_alive: "5m"
+
+# Cost units are relative estimates (weight * total_tokens), not monetary cost.
+models:
+  small:
+    name: "qwen2.5:1.5b"
+    provider: "ollama"
+    cost_weight: 1.0
+    timeout_s: 30.0
+    temperature: 0.2
+  medium:
+    name: "qwen2.5-coder:7b"
+    provider: "ollama"
+    cost_weight: 4.0
+    timeout_s: 60.0
+    temperature: 0.2
+  verifier:
+    name: "llama3.2:3b"
+    provider: "ollama"
+    cost_weight: 2.0
+    timeout_s: 45.0
+    temperature: 0.1
+  embeddings:
+    name: "nomic-embed-text"
+    provider: "ollama"
+    cost_weight: 0.2
+    timeout_s: 30.0
+  strong:
+    enabled: false
+    name: null
+    provider: "openai_compat"
+    base_url: null
+    cost_weight: 15.0
+    timeout_s: 60.0
+    temperature: 0.2
+
+budgets:
+  fast:
+    max_latency_ms: 4000.0
+    max_cost_units: 1200.0
+    confidence_threshold: 0.70
+    max_steps: 4
+  balanced:
+    max_latency_ms: 12000.0
+    max_cost_units: 4000.0
+    confidence_threshold: 0.80
+    max_steps: 4
+  careful:
+    max_latency_ms: 30000.0
+    max_cost_units: 10000.0
+    confidence_threshold: 0.90
+    max_steps: 4
+
+storage:
+  sqlite_path: "traces.db"
