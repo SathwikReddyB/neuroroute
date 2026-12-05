@@ -3,16 +3,24 @@
 ## Done
 - **Phase 0**: Repo skeleton, Python 3.11 `.venv`, [config.yaml](file:///Users/sathwik/Development/new-project/config.yaml), [app/core/config.py](file:///Users/sathwik/Development/new-project/app/core/config.py), model wrappers, live Ollama smoke checks passed across all 4 models.
 - **Phase 1**: Core schemas ([app/core/models.py](file:///Users/sathwik/Development/new-project/app/core/models.py)), SQLite trace store ([app/core/traces.py](file:///Users/sathwik/Development/new-project/app/core/traces.py)), 9 VelaGrid docs, 100-query [eval/queries.jsonl](file:///Users/sathwik/Development/new-project/eval/queries.jsonl) + [eval/REVIEW.md](file:///Users/sathwik/Development/new-project/eval/REVIEW.md), graders ([eval/graders.py](file:///Users/sathwik/Development/new-project/eval/graders.py)), tuning baseline & failure audit ([eval/tuning_failures.md](file:///Users/sathwik/Development/new-project/eval/tuning_failures.md)).
-- **Phase 2**: Restricted AST calculator ([app/tools/calculator.py](file:///Users/sathwik/Development/new-project/app/tools/calculator.py)), subprocess code runner ([app/tools/code_runner.py](file:///Users/sathwik/Development/new-project/app/tools/code_runner.py)), hybrid BM25 + FAISS retriever ([app/tools/retrieval.py](file:///Users/sathwik/Development/new-project/app/tools/retrieval.py)); 17 tests passed + tuning docs hit@3 = 10/10.
-- **Phase 3**: Rule-based estimator with corpus probe ([app/router/estimator.py](file:///Users/sathwik/Development/new-project/app/router/estimator.py)), initial graph builder ([app/router/graph.py](file:///Users/sathwik/Development/new-project/app/router/graph.py)), resilient executor ([app/router/executor.py](file:///Users/sathwik/Development/new-project/app/router/executor.py)); 40/40 tuning estimator accuracy.
-- **Phase 4**:
-  - Confidence checks ([app/confidence/checks.py](file:///Users/sathwik/Development/new-project/app/confidence/checks.py)) and diagnosis dispatcher ([app/confidence/diagnosis.py](file:///Users/sathwik/Development/new-project/app/confidence/diagnosis.py)): dual-calc math verification, example-test-only code checks (capped `< 0.90` when no example tests), docs citation/grounding/refusal checks, and independent agreement sampling (`temp=0.7, seed=43`). Verifier never overrides failed deterministic checks.
-  - Diagnose-then-escalate controller ([app/router/controller.py](file:///Users/sathwik/Development/new-project/app/router/controller.py)) enforcing non-repeating actions, max 4 escalation steps, budget limits, and high-risk verification.
-  - Refined `high_risk_keywords` (removed standalone `"sla"`), fixed hyphenated token regex (`AES-256-GCM`, `INC-2025-0914`), and tuned `balanced`/`careful` limits in [config.yaml](file:///Users/sathwik/Development/new-project/config.yaml) on tuning split only.
-  - Verified all unit tests (`pytest -v`: 23 passed in 1.64s, covering every diagnosis and stop reason), 0/7 near-topic general queries triggering retrieval, and 40-query tuning check ([eval/check_phase4_tuning.py](file:///Users/sathwik/Development/new-project/eval/check_phase4_tuning.py)): **35/40 (87.5%)** accuracy, 27.5% escalations, 4287.3ms mean latency, 2 high-confidence edge-case code misses logged with traces. Test split untouched.
+- **Phase 2**: Restricted AST calculator, subprocess code runner, hybrid BM25 + FAISS retriever; 17 unit tests passed + tuning docs hit@3 = 10/10.
+- **Phase 3**: Rule-based estimator with corpus probe, initial graph builder, resilient executor; 40/40 tuning estimator accuracy.
+- **Phase 4**: Confidence checks, diagnosis dispatcher, diagnose-then-escalate controller; 23 unit tests passed.
+- **Phase 5**:
+  - Implemented baselines (`always-small`, `always-medium`, `retrieval+small`, `retrieval+medium`, `fixed`), 9-path static Oracle, and benchmark/chart generator ([eval/baselines.py](file:///Users/sathwik/Development/new-project/eval/baselines.py), [eval/benchmark.py](file:///Users/sathwik/Development/new-project/eval/benchmark.py), [tests/test_benchmark.py](file:///Users/sathwik/Development/new-project/tests/test_benchmark.py)).
+  - Verified 26 unit tests (`pytest -v`: 26 passed in 13.03s) and dry-ran full benchmark on `tuning` split (caught & fixed query-number grounding in `check_docs`, `regenerate_grounded` -> `escalate:medium`, and redundant `7b` calc calls).
+  - Froze code, prompts, and config (`e523be2`, tagged `phase5-frozen-pre-test`), then ran the 60-query `test` benchmark **once** with zero post-test tuning:
+    - `always-small`: **34/60 (56.7%)** [43.3%, 70.0%], p50/p95 total 891/3879 ms, mean est. cost 182.8
+    - `always-medium`: **37/60 (61.7%)** [48.3%, 73.4%], p50/p95 total 7175/23190 ms, mean est. cost 831.8
+    - `retrieval+small`: **43/60 (71.7%)** [60.0%, 83.3%], p50/p95 total 2528/8163 ms, mean est. cost 708.5
+    - `retrieval+medium`: **53/60 (88.3%)** [80.0%, 95.0%], p50/p95 total 10686/34713 ms, mean est. cost 2836.3
+    - `fixed`: **53/60 (88.3%)** [80.0%, 95.0%], p50/p95 total 12768/36443 ms, mean est. cost 4250.8
+    - `neuroroute`: **50/60 (83.3%)** [73.3%, 91.7%], p50/p95 total 4478/34791 ms, mean est. cost 1249.7, esc. rate 46.7%
+    - `oracle`: **58/60 (96.7%)** [91.7%, 100.0%], p50/p95 total 1439/11452 ms, mean est. cost 565.0 (`oracle_none_correct=2`)
+  - Saved raw traces, summary JSON, markdown report, and charts in `eval/results/`.
 
 ## Broken / Blocked
 - None.
 
 ## Next
-- Phase 5: baselines (`always-small`, `always-medium`, `fixed`), grouped cheapest-correct Oracle, replay cache, full test-split benchmark runner, metrics tables, and charts.
+- Phase 6: FastAPI server (`app/api/main.py`) and Streamlit dashboard (`ui/dashboard.py`).

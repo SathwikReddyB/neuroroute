@@ -1,0 +1,425 @@
+{
+  "split": "tuning",
+  "n_queries": 40,
+  "oracle_paths": [
+    "always-small",
+    "small+calc",
+    "retrieval+small",
+    "retrieval+small+calc",
+    "always-medium",
+    "medium+calc",
+    "retrieval+medium",
+    "retrieval+medium+calc",
+    "fixed"
+  ],
+  "oracle_none_correct": [
+    "code_003"
+  ],
+  "nr_beats_oracle": [],
+  "summaries": [
+    {
+      "system": "always-small",
+      "correct": 26,
+      "total": 40,
+      "accuracy": 0.65,
+      "ci_95": [
+        0.5,
+        0.8
+      ],
+      "gap_to_oracle_pp": 32.5,
+      "latency_total_ms": {
+        "mean": 933.44,
+        "p50": 445.13,
+        "p95": 2385.11
+      },
+      "latency_infer_ms": {
+        "mean": 900.11,
+        "p50": 407.96,
+        "p95": 2384.48
+      },
+      "load_duration_total_ms": 1333.2,
+      "cost_units_estimate": {
+        "mean": 153.45,
+        "p50": 120.0,
+        "p95": 273.95,
+        "total": 6138.0
+      },
+      "escalation_count": 0,
+      "escalation_rate": 0.0,
+      "error_traces": 0,
+      "per_type": {
+        "math": {
+          "passed": 7,
+          "total": 10,
+          "accuracy": 0.7
+        },
+        "docs": {
+          "passed": 1,
+          "total": 10,
+          "accuracy": 0.1
+        },
+        "code": {
+          "passed": 8,
+          "total": 10,
+          "accuracy": 0.8
+        },
+        "chat": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        }
+      }
+    },
+    {
+      "system": "always-medium",
+      "correct": 30,
+      "total": 40,
+      "accuracy": 0.75,
+      "ci_95": [
+        0.6,
+        0.875
+      ],
+      "gap_to_oracle_pp": 22.5,
+      "latency_total_ms": {
+        "mean": 7926.96,
+        "p50": 6988.2,
+        "p95": 16441.13
+      },
+      "latency_infer_ms": {
+        "mean": 7804.71,
+        "p50": 6987.6,
+        "p95": 16440.51
+      },
+      "load_duration_total_ms": 4890.0,
+      "cost_units_estimate": {
+        "mean": 745.9,
+        "p50": 732.0,
+        "p95": 1272.8,
+        "total": 29836.0
+      },
+      "escalation_count": 0,
+      "escalation_rate": 0.0,
+      "error_traces": 0,
+      "per_type": {
+        "math": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "docs": {
+          "passed": 1,
+          "total": 10,
+          "accuracy": 0.1
+        },
+        "code": {
+          "passed": 9,
+          "total": 10,
+          "accuracy": 0.9
+        },
+        "chat": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        }
+      }
+    },
+    {
+      "system": "retrieval+small",
+      "correct": 31,
+      "total": 40,
+      "accuracy": 0.775,
+      "ci_95": [
+        0.65,
+        0.9
+      ],
+      "gap_to_oracle_pp": 20.0,
+      "latency_total_ms": {
+        "mean": 2109.09,
+        "p50": 1842.51,
+        "p95": 4160.23
+      },
+      "latency_infer_ms": {
+        "mean": 2107.68,
+        "p50": 1840.8,
+        "p95": 4158.79
+      },
+      "load_duration_total_ms": 56.33,
+      "cost_units_estimate": {
+        "mean": 673.1,
+        "p50": 648.8,
+        "p95": 809.19,
+        "total": 26924.0
+      },
+      "escalation_count": 0,
+      "escalation_rate": 0.0,
+      "error_traces": 0,
+      "per_type": {
+        "math": {
+          "passed": 7,
+          "total": 10,
+          "accuracy": 0.7
+        },
+        "docs": {
+          "passed": 8,
+          "total": 10,
+          "accuracy": 0.8
+        },
+        "code": {
+          "passed": 7,
+          "total": 10,
+          "accuracy": 0.7
+        },
+        "chat": {
+          "passed": 9,
+          "total": 10,
+          "accuracy": 0.9
+        }
+      }
+    },
+    {
+      "system": "retrieval+medium",
+      "correct": 39,
+      "total": 40,
+      "accuracy": 0.975,
+      "ci_95": [
+        0.925,
+        1.0
+      ],
+      "gap_to_oracle_pp": 0.0,
+      "latency_total_ms": {
+        "mean": 12780.09,
+        "p50": 10442.59,
+        "p95": 29844.78
+      },
+      "latency_infer_ms": {
+        "mean": 12766.08,
+        "p50": 10441.43,
+        "p95": 29843.79
+      },
+      "load_duration_total_ms": 560.38,
+      "cost_units_estimate": {
+        "mean": 2768.65,
+        "p50": 2616.8,
+        "p95": 3624.92,
+        "total": 110746.0
+      },
+      "escalation_count": 0,
+      "escalation_rate": 0.0,
+      "error_traces": 0,
+      "per_type": {
+        "math": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "docs": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "code": {
+          "passed": 9,
+          "total": 10,
+          "accuracy": 0.9
+        },
+        "chat": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        }
+      }
+    },
+    {
+      "system": "fixed",
+      "correct": 39,
+      "total": 40,
+      "accuracy": 0.975,
+      "ci_95": [
+        0.925,
+        1.0
+      ],
+      "gap_to_oracle_pp": 0.0,
+      "latency_total_ms": {
+        "mean": 16505.91,
+        "p50": 14021.54,
+        "p95": 34454.82
+      },
+      "latency_infer_ms": {
+        "mean": 16373.25,
+        "p50": 14018.47,
+        "p95": 34311.32
+      },
+      "load_duration_total_ms": 5306.74,
+      "cost_units_estimate": {
+        "mean": 4137.65,
+        "p50": 3916.8,
+        "p95": 5365.12,
+        "total": 165506.0
+      },
+      "escalation_count": 0,
+      "escalation_rate": 0.0,
+      "error_traces": 0,
+      "per_type": {
+        "math": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "docs": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "code": {
+          "passed": 9,
+          "total": 10,
+          "accuracy": 0.9
+        },
+        "chat": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        }
+      }
+    },
+    {
+      "system": "neuroroute",
+      "correct": 34,
+      "total": 40,
+      "accuracy": 0.85,
+      "ci_95": [
+        0.725,
+        0.95
+      ],
+      "gap_to_oracle_pp": 12.5,
+      "latency_total_ms": {
+        "mean": 5241.23,
+        "p50": 2727.88,
+        "p95": 25432.81
+      },
+      "latency_infer_ms": {
+        "mean": 4556.93,
+        "p50": 2573.8,
+        "p95": 22481.94
+      },
+      "load_duration_total_ms": 27372.19,
+      "cost_units_estimate": {
+        "mean": 886.28,
+        "p50": 469.7,
+        "p95": 2670.44,
+        "total": 35451.2
+      },
+      "escalation_count": 11,
+      "escalation_rate": 0.275,
+      "error_traces": 3,
+      "per_type": {
+        "math": {
+          "passed": 8,
+          "total": 10,
+          "accuracy": 0.8
+        },
+        "docs": {
+          "passed": 8,
+          "total": 10,
+          "accuracy": 0.8
+        },
+        "code": {
+          "passed": 8,
+          "total": 10,
+          "accuracy": 0.8
+        },
+        "chat": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        }
+      }
+    },
+    {
+      "system": "oracle",
+      "correct": 39,
+      "total": 40,
+      "accuracy": 0.975,
+      "ci_95": [
+        0.925,
+        1.0
+      ],
+      "gap_to_oracle_pp": 0.0,
+      "latency_total_ms": {
+        "mean": 2865.24,
+        "p50": 1225.23,
+        "p95": 16498.46
+      },
+      "latency_infer_ms": {
+        "mean": 2831.75,
+        "p50": 1178.58,
+        "p95": 16497.83
+      },
+      "load_duration_total_ms": 1339.74,
+      "cost_units_estimate": {
+        "mean": 458.89,
+        "p50": 218.5,
+        "p95": 1459.02,
+        "total": 18355.4
+      },
+      "escalation_count": 0,
+      "escalation_rate": 0.0,
+      "error_traces": 0,
+      "per_type": {
+        "math": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "docs": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "code": {
+          "passed": 9,
+          "total": 10,
+          "accuracy": 0.9
+        },
+        "chat": {
+          "passed": 10,
+          "total": 10,
+          "accuracy": 1.0
+        }
+      }
+    }
+  ],
+  "confidence_buckets": {
+    "high (>=0.80)": {
+      "correct": 33,
+      "total": 35,
+      "accuracy": 0.9429
+    },
+    "low (<0.50)": {
+      "correct": 1,
+      "total": 5,
+      "accuracy": 0.2
+    }
+  },
+  "wrong_high_confidence": [
+    {
+      "query_id": "code_003",
+      "task_type": "code",
+      "confidence": 0.9,
+      "stop_reason": "CONFIDENCE_MET",
+      "escalations": [
+        "repair:small",
+        "escalate:medium"
+      ],
+      "grader_reason": "AssertionError"
+    },
+    {
+      "query_id": "code_004",
+      "task_type": "code",
+      "confidence": 0.95,
+      "stop_reason": "CONFIDENCE_MET",
+      "escalations": [],
+      "grader_reason": "IndexError: list index out of range"
+    }
+  ]
+}
