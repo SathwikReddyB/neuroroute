@@ -50,7 +50,9 @@ def diagnose_state(
         else None
     )
 
-    if estimate.task_type == TaskType.MATH:
+    if estimate.task_type == TaskType.MATH or (
+        estimate.task_type == TaskType.IMAGE and context.get("image_subtask") == "math"
+    ):
         model_out = context.get("latest_math_model_output") or context.get("latest_answer", "")
         return check_math(
             node_id=target_node_id,

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import tempfile
 from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from app.core.config import AppConfig, PROJECT_ROOT, load_config
@@ -149,6 +150,50 @@ def create_app(
                 status_code=503,
                 detail=f"NeuroRoute execution failed: {type(exc).__name__}: {exc}",
             ) from exc
+
+        state.trace_store.save(trace)
+        warning, error_summary = _format_trace_messages(trace)
+        return QueryResponse(
+            trace=trace,
+            warning=warning,
+            error_summary=error_summary,
+        )
+
+    @app.post("/query/image", response_model=QueryResponse)
+    async def run_image_query(
+        file: UploadFile = File(...),
+        text: str = Form("Read the text from the image and answer or solve it."),
+        budget: BudgetMode = Form(BudgetMode.BALANCED),
+    ) -> QueryResponse:
+        state.ensure_index()
+        suffix = Path(file.filename or "upload.png").suffix or ".png"
+        raw_bytes = await file.read()
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                delete=False, prefix="neuroroute_img_", suffix=suffix
+            ) as tmp:
+                tmp.write(raw_bytes)
+                tmp_path = Path(tmp.name)
+
+            query = Query(
+                text=text.strip() or "Read the text from the image and answer or solve it.",
+                budget=budget,
+                image_path=str(tmp_path),
+                metadata={"uploaded_filename": file.filename or "upload"},
+            )
+            trace = state.controller.run(query)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Image query execution failed: {type(exc).__name__}: {exc}",
+            ) from exc
+        finally:
+            if tmp_path is not None and tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
 
         state.trace_store.save(trace)
         warning, error_summary = _format_trace_messages(trace)

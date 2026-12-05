@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.confidence.diagnosis import diagnose_state
@@ -115,6 +116,8 @@ class NeuroRouteController:
         budget_cfg: BudgetConfig,
     ) -> None:
         if estimate.task_type not in (TaskType.CHAT, TaskType.IMAGE):
+            return
+        if estimate.task_type == TaskType.IMAGE and context.get("image_subtask") == "math":
             return
         if context.get("retrieved_chunks"):
             return
@@ -384,7 +387,10 @@ class NeuroRouteController:
                     "code_runner",
                     "Check escalated code against syntax and example tests.",
                 )
-            elif estimate.task_type == TaskType.MATH and payload.get("rerun_calc"):
+            elif (
+                estimate.task_type == TaskType.MATH
+                or (estimate.task_type == TaskType.IMAGE and context.get("image_subtask") == "math")
+            ) and payload.get("rerun_calc"):
                 self._run_node(
                     nodes,
                     results,
@@ -417,6 +423,43 @@ class NeuroRouteController:
             results.append(res)
             if not res.success:
                 has_errors = True
+            if estimate.task_type == TaskType.IMAGE and node.node_type == NodeType.OCR:
+                if not res.success or not context.get("ocr_text"):
+                    nodes = nodes[: idx + 1]
+                    total_lat, total_load, total_infer, total_cost = self._totals(
+                        estimate, results
+                    )
+                    diagnoses.append(
+                        Diagnosis(
+                            node_id=node.node_id,
+                            score=0.0,
+                            code=DiagnosisCode.MISSING_FACTS,
+                            evidence={"ocr_error": res.error or "Empty OCR output"},
+                        )
+                    )
+                    return Trace(
+                        query=query,
+                        estimate=estimate,
+                        nodes=nodes,
+                        results=results,
+                        diagnoses=diagnoses,
+                        escalations=[],
+                        final_answer="",
+                        final_confidence=0.0,
+                        low_confidence=True,
+                        has_errors=True,
+                        stop_reason=StopReason.NO_FURTHER_ACTION,
+                        total_latency_ms=total_lat,
+                        total_load_duration_ms=total_load,
+                        total_inference_latency_ms=total_infer,
+                        total_cost_units_estimate=total_cost,
+                    )
+                ocr_low = context["ocr_text"].lower()
+                if re.search(r"\d\s*[+*/=]\s*\d|\d\s+-\s+\d", ocr_low) or any(
+                    kw in ocr_low
+                    for kw in ("calculate", "compute", "sum", "total", "how many", "price")
+                ):
+                    context["image_subtask"] = "math"
 
         best_answer = context.get("latest_answer", "")
         best_confidence = 0.0

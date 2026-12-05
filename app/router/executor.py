@@ -243,7 +243,10 @@ class GraphExecutor:
                 context["latest_model_tier"] = node.target
                 context["latest_model_node_id"] = node.node_id
                 context["verified_for_node_id"] = None
-                if estimate.task_type == TaskType.MATH:
+                if estimate.task_type == TaskType.MATH or (
+                    estimate.task_type == TaskType.IMAGE
+                    and context.get("image_subtask") == "math"
+                ):
                     context["latest_math_model_output"] = resp.text
             else:
                 context["agreement_sample_output"] = resp.text
@@ -287,6 +290,8 @@ class GraphExecutor:
 
         model = self._registry.get_chat(tier)
         prompt_parts = []
+        if context.get("ocr_text"):
+            prompt_parts.append(f"Extracted image text (OCR):\n{context['ocr_text']}")
         if context.get("retrieved_chunks"):
             prompt_parts.append("Context:\n" + _format_chunks(context["retrieved_chunks"]))
         prompt_parts.append(f"Problem:\n{query.text}")
@@ -418,6 +423,8 @@ class GraphExecutor:
             )
 
         parts = [f"Query:\n{query.text}"]
+        if context.get("ocr_text"):
+            parts.append(f"Extracted image text (OCR):\n{context['ocr_text']}")
         if context.get("retrieved_chunks"):
             parts.append("Evidence:\n" + _format_chunks(context["retrieved_chunks"]))
         parts.append(f"Candidate answer:\n{candidate}")
@@ -492,6 +499,10 @@ class GraphExecutor:
             target=node.target,
             success=ocr_res.success,
             output=ocr_res.text,
+            artifacts={
+                "readable": ocr_res.readable,
+                "mean_confidence": ocr_res.mean_confidence,
+            },
             latency_ms=ocr_res.latency_ms,
             inference_latency_ms=ocr_res.latency_ms,
             error=ocr_res.error,

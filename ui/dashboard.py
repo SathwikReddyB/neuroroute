@@ -68,6 +68,33 @@ def _run_live_query(
         return None, f"Could not reach NeuroRoute API at {API_URL}: {exc}"
 
 
+def _run_live_image_query(
+    file_name: str,
+    file_bytes: bytes,
+    file_type: str,
+    text: str,
+    budget: str,
+) -> tuple[dict[str, Any] | None, str | None]:
+    try:
+        with httpx.Client(timeout=120.0) as client:
+            resp = client.post(
+                f"{API_URL}/query/image",
+                data={
+                    "text": text or "Read the text from the image and answer or solve it.",
+                    "budget": budget,
+                },
+                files={"file": (file_name, file_bytes, file_type or "image/png")},
+            )
+            if resp.status_code >= 400:
+                detail = resp.json().get("detail", resp.text)
+                return None, f"API error ({resp.status_code}): {detail}"
+            return resp.json(), None
+    except httpx.TimeoutException:
+        return None, "Image request to NeuroRoute API timed out after 120s."
+    except Exception as exc:
+        return None, f"Could not reach NeuroRoute API at {API_URL}: {exc}"
+
+
 def _load_saved_benchmark(split: str = "test") -> tuple[dict[str, Any] | None, str | None]:
     try:
         with httpx.Client(timeout=3.0) as client:
@@ -237,9 +264,29 @@ def _render_live_tab() -> None:
         placeholder="assert fn(2) == 4",
     )
 
+    uploaded_img = st.file_uploader(
+        "Optional Image Upload (Tesseract OCR text extraction only — no visual understanding or audio)",
+        type=["png", "jpg", "jpeg", "webp", "bmp", "tiff"],
+    )
+    if uploaded_img is not None:
+        st.image(uploaded_img, caption=f"Uploaded: {uploaded_img.name}", width=360)
+
     if st.button("Run NeuroRoute", type="primary"):
-        if not query_text.strip():
-            st.warning("Please enter a query.")
+        if uploaded_img is not None:
+            with st.spinner("Extracting OCR text and running adaptive graph..."):
+                resp_payload, err = _run_live_image_query(
+                    uploaded_img.name,
+                    uploaded_img.getvalue(),
+                    uploaded_img.type or "image/png",
+                    query_text.strip(),
+                    budget,
+                )
+            if err:
+                st.error(err)
+            elif resp_payload is not None:
+                st.session_state["last_response"] = resp_payload
+        elif not query_text.strip():
+            st.warning("Please enter a query or upload an image.")
         else:
             tests = [ln.strip() for ln in tests_raw.splitlines() if ln.strip()]
             with st.spinner("Running adaptive graph..."):
