@@ -93,8 +93,8 @@ flowchart TD
 - [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) on `PATH` (macOS: `brew install tesseract`)
 
 ```bash
-git clone https://github.com/SathwikReddyB/new-project.git
-cd new-project
+git clone https://github.com/SathwikReddyB/neuroroute.git
+cd neuroroute
 ```
 
 ### 2. Pull local models
@@ -143,7 +143,7 @@ cd ../neuroroute-repro
 python3.11 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 PYTHONPATH=. .venv/bin/python -m eval.benchmark --split test --out-dir ./repro_results
-cd ../new-project
+cd ../neuroroute
 git worktree remove ../neuroroute-repro
 ```
 
