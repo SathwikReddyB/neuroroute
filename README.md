@@ -21,7 +21,7 @@ When a step yields low confidence, NeuroRoute diagnoses the failure mode and app
 | `LOW_AGREEMENT` / `MODEL_ERROR` | Escalate to the next model tier in `escalation_orders[task_type]` |
 | `BUDGET_EXHAUSTED` | Stop immediately and return the best answer marked `low_confidence = true` |
 
-### Budgets & Model Tiers ([config.yaml](file:///Users/sathwik/Development/new-project/config.yaml))
+### Budgets & Model Tiers ([config.yaml](config.yaml))
 - **Models**: `small` (`qwen2.5:1.5b`, weight `1.0`), `medium` (`qwen2.5-coder:7b`, weight `4.0`), `verifier` (`llama3.2:3b`, weight `2.0`), `embeddings` (`nomic-embed-text`, weight `0.2`), `strong` (`enabled: false`, unset).
 - **Budgets**: `fast` (`max_latency_ms: 4000`, `max_cost_units: 1200`, `threshold: 0.70`), `balanced` (`30000 ms`, `6000 units`, `0.80`), `careful` (`45000 ms`, `12000 units`, `0.90`).
 - **High risk & careful budget**: Force verification (`VERIFY` via `llama3.2:3b`). Verifier `PASS` never overrides a failed deterministic check.
@@ -65,21 +65,21 @@ flowchart TD
 
 | Requirement | Implementation |
 |---|---|
-| Typed core data models & Trace schema | [app/core/models.py](file:///Users/sathwik/Development/new-project/app/core/models.py), [app/core/traces.py](file:///Users/sathwik/Development/new-project/app/core/traces.py) |
-| Config, budgets, cost weights, escalation orders | [config.yaml](file:///Users/sathwik/Development/new-project/config.yaml), [app/core/config.py](file:///Users/sathwik/Development/new-project/app/core/config.py) |
-| Model wrappers, latency & `load_duration` tracking | [app/models/base.py](file:///Users/sathwik/Development/new-project/app/models/base.py), [app/models/ollama.py](file:///Users/sathwik/Development/new-project/app/models/ollama.py), [app/models/openai_compat.py](file:///Users/sathwik/Development/new-project/app/models/openai_compat.py), [app/models/registry.py](file:///Users/sathwik/Development/new-project/app/models/registry.py) |
-| Complexity Estimator (rules + corpus retrieval probe) | [app/router/estimator.py](file:///Users/sathwik/Development/new-project/app/router/estimator.py) |
-| Model/Tool Graph Generation & dynamic node helpers | [app/router/graph.py](file:///Users/sathwik/Development/new-project/app/router/graph.py) |
-| Execution Engine (resilient to timeouts & errors) | [app/router/executor.py](file:///Users/sathwik/Development/new-project/app/router/executor.py) |
-| Deterministic & independent confidence checks | [app/confidence/checks.py](file:///Users/sathwik/Development/new-project/app/confidence/checks.py), [app/confidence/diagnosis.py](file:///Users/sathwik/Development/new-project/app/confidence/diagnosis.py) |
-| Escalation & Termination Controller | [app/router/controller.py](file:///Users/sathwik/Development/new-project/app/router/controller.py) |
-| Hybrid Retrieval (`rank-bm25` + `FAISS`) | [app/tools/retrieval.py](file:///Users/sathwik/Development/new-project/app/tools/retrieval.py) |
-| Restricted AST Calculator (no `eval`) | [app/tools/calculator.py](file:///Users/sathwik/Development/new-project/app/tools/calculator.py) |
-| Subprocess Code Runner (temp dir + timeout) | [app/tools/code_runner.py](file:///Users/sathwik/Development/new-project/app/tools/code_runner.py) |
-| Local Tesseract OCR image extraction | [app/tools/ocr.py](file:///Users/sathwik/Development/new-project/app/tools/ocr.py) |
-| FastAPI Server & SQLite trace persistence | [app/api/main.py](file:///Users/sathwik/Development/new-project/app/api/main.py) |
-| Streamlit Dashboard (Live Query + Benchmark tabs) | [ui/dashboard.py](file:///Users/sathwik/Development/new-project/ui/dashboard.py) |
-| 100-query Eval Set, Graders, Baselines, Oracle, Benchmark | [eval/queries.jsonl](file:///Users/sathwik/Development/new-project/eval/queries.jsonl), [eval/REVIEW.md](file:///Users/sathwik/Development/new-project/eval/REVIEW.md), [eval/graders.py](file:///Users/sathwik/Development/new-project/eval/graders.py), [eval/baselines.py](file:///Users/sathwik/Development/new-project/eval/baselines.py), [eval/benchmark.py](file:///Users/sathwik/Development/new-project/eval/benchmark.py) |
+| Typed core data models & Trace schema | [app/core/models.py](app/core/models.py), [app/core/traces.py](app/core/traces.py) |
+| Config, budgets, cost weights, escalation orders | [config.yaml](config.yaml), [app/core/config.py](app/core/config.py) |
+| Model wrappers, latency & `load_duration` tracking | [app/models/base.py](app/models/base.py), [app/models/ollama.py](app/models/ollama.py), [app/models/openai_compat.py](app/models/openai_compat.py), [app/models/registry.py](app/models/registry.py) |
+| Complexity Estimator (rules + corpus retrieval probe) | [app/router/estimator.py](app/router/estimator.py) |
+| Model/Tool Graph Generation & dynamic node helpers | [app/router/graph.py](app/router/graph.py) |
+| Execution Engine (resilient to timeouts & errors) | [app/router/executor.py](app/router/executor.py) |
+| Deterministic & independent confidence checks | [app/confidence/checks.py](app/confidence/checks.py), [app/confidence/diagnosis.py](app/confidence/diagnosis.py) |
+| Escalation & Termination Controller | [app/router/controller.py](app/router/controller.py) |
+| Hybrid Retrieval (`rank-bm25` + `FAISS`) | [app/tools/retrieval.py](app/tools/retrieval.py) |
+| Restricted AST Calculator (no `eval`) | [app/tools/calculator.py](app/tools/calculator.py) |
+| Subprocess Code Runner (temp dir + timeout) | [app/tools/code_runner.py](app/tools/code_runner.py) |
+| Local Tesseract OCR image extraction | [app/tools/ocr.py](app/tools/ocr.py) |
+| FastAPI Server & SQLite trace persistence | [app/api/main.py](app/api/main.py) |
+| Streamlit Dashboard (Live Query + Benchmark tabs) | [ui/dashboard.py](ui/dashboard.py) |
+| 100-query Eval Set, Graders, Baselines, Oracle, Benchmark | [eval/queries.jsonl](eval/queries.jsonl), [eval/REVIEW.md](eval/REVIEW.md), [eval/graders.py](eval/graders.py), [eval/baselines.py](eval/baselines.py), [eval/benchmark.py](eval/benchmark.py) |
 
 ---
 
@@ -137,7 +137,7 @@ PYTHONPATH=. .venv/bin/python -m eval.benchmark --split test
 
 ## Held-Out Test Split Results (`n = 60`)
 
-> **Benchmark provenance:** All saved `test` benchmark results in `eval/results/` ([test_report.md](file:///Users/sathwik/Development/new-project/eval/results/test_report.md), [test_summary.json](file:///Users/sathwik/Development/new-project/eval/results/test_summary.json), [test_traces.jsonl](file:///Users/sathwik/Development/new-project/eval/results/test_traces.jsonl)) were generated from frozen git tag **`phase5-frozen-pre-test`** (`e523be2`), **before Phase 7 OCR was added**, with zero post-test tuning.
+> **Benchmark provenance:** All saved `test` benchmark results in `eval/results/` ([test_report.md](eval/results/test_report.md), [test_summary.json](eval/results/test_summary.json), [test_traces.jsonl](eval/results/test_traces.jsonl)) were generated from frozen git tag **`phase5-frozen-pre-test`** (`e523be2`), **before Phase 7 OCR was added**, with zero post-test tuning.
 >
 > **Oracle scope:** The Oracle selects the cheapest passing path per query from 9 static candidate paths (`always-small`, `small+calc`, `retrieval+small`, `retrieval+small+calc`, `always-medium`, `medium+calc`, `retrieval+medium`, `retrieval+medium+calc`, `fixed`; calculator paths run on `math` and `docs`). NeuroRoute can additionally take dynamic `repair:<tier>` and `regenerate_grounded` paths outside this static set.
 
@@ -182,12 +182,12 @@ PYTHONPATH=. .venv/bin/python -m eval.benchmark --split test
 3. **Small, self-made evaluation set:** 100 queries total (`40` tuning, `60` test) across 9 synthetic documents for one fictional company (`VelaGrid Systems`).
 4. **Fixed retrieval probe thresholds can miss paraphrases:** Corpus detection in `ComplexityEstimator` uses fixed `vector_threshold` (`0.68`) and `bm25_threshold` (`5.0` / `10.0`); paraphrased docs queries without matching corpus terms can miss retrieval (as observed when phrasing `"beyond the Growth plan quota"` instead of `"VelaGrid substation overage fee"`).
 5. **Estimated cost units, not money:** Cost is computed from configured per-model token weights (`weight * tokens`), not real API billing or energy consumption.
-6. **Code runner is not a real sandbox:** [app/tools/code_runner.py](file:///Users/sathwik/Development/new-project/app/tools/code_runner.py) runs generated Python in a subprocess inside a temporary directory with a timeout; it does not isolate network, syscalls, or memory via containers/seccomp.
-7. **OCR only — no visual understanding or audio:** Image queries use local Tesseract text extraction ([app/tools/ocr.py](file:///Users/sathwik/Development/new-project/app/tools/ocr.py)) added after the frozen Phase 5 benchmark. Photos, diagrams, charts, spatial reasoning, and audio inputs are not supported.
+6. **Code runner is not a real sandbox:** [app/tools/code_runner.py](app/tools/code_runner.py) runs generated Python in a subprocess inside a temporary directory with a timeout; it does not isolate network, syscalls, or memory via containers/seccomp.
+7. **OCR only — no visual understanding or audio:** Image queries use local Tesseract text extraction ([app/tools/ocr.py](app/tools/ocr.py)) added after the frozen Phase 5 benchmark. Photos, diagrams, charts, spatial reasoning, and audio inputs are not supported.
 8. **No strong external API model configured:** `models.strong.enabled` is `false`; all local runs stop at `medium` (`qwen2.5-coder:7b`) + `verifier` (`llama3.2:3b`).
 
 ---
 
 ## Live Demo
 
-See [DEMO.md](file:///Users/sathwik/Development/new-project/DEMO.md) for the 3-minute live demo script (easy, docs, high-risk, and OCR image flows) and prepared judge Q&A.
+See [DEMO.md](DEMO.md) for the 3-minute live demo script (easy, docs, high-risk, and OCR image flows) and prepared judge Q&A.
