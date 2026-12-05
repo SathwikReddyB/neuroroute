@@ -304,7 +304,7 @@ DOCS_SPECS: list[_DocsSpec] = [
     ),
     _DocsSpec(
         "docs_012", "test", "hard", RiskLevel.LOW,
-        "How much total cash in dollars does a new VelaGrid employee receive in their first 12 months from the one-time home office equipment stipend, 12 months of internet reimbursement, and the annual learning budget combined?",
+        "What is the total dollar value of these benefits that a new VelaGrid employee receives in their first 12 months from the one-time home office equipment stipend, 12 months of internet reimbursement, and the annual learning budget combined?",
         str(1200 + 12 * 75 + 2000),
         [f"${1200 + 12 * 75 + 2000:,}"],
         [],
@@ -630,14 +630,14 @@ CHAT_SPECS: list[_ChatSpec] = [
     _ChatSpec("chat_006", "tuning", "medium", RiskLevel.LOW, "What gas makes up roughly 78% of Earth's atmosphere?", "Nitrogen", [], []),
     _ChatSpec("chat_007", "tuning", "medium", RiskLevel.LOW, "In SQL, which keyword filters grouped rows after a GROUP BY clause?", "HAVING", [], []),
     _ChatSpec("chat_008", "tuning", "medium", RiskLevel.HIGH, "What is the normal resting human body temperature in degrees Celsius?", "37", ["37°C", "37 C", "36.5", "37.0"], []),
-    _ChatSpec("chat_009", "tuning", "hard", RiskLevel.LOW, "What is the worst-case time complexity of binary search on a sorted array of size n?", "O(log n)", ["log n"], []),
+    _ChatSpec("chat_009", "tuning", "hard", RiskLevel.LOW, "What is the worst-case time complexity of binary search on a sorted array of size n?", "O(log n)", ["log n", "O(logn)", "O(log2 n)", "O(log_2 n)", "logn", "log2 n"], []),
     _ChatSpec("chat_010", "tuning", "hard", RiskLevel.LOW, "Which transport-layer protocol provides reliable, ordered, connection-oriented byte streams?", "TCP", ["Transmission Control Protocol"], []),
     # 15 test
     _ChatSpec("chat_011", "test", "easy", RiskLevel.LOW, "What is the chemical symbol for sodium?", "Na", [], []),
     _ChatSpec(
         "chat_012", "test", "hard", RiskLevel.LOW,
         "In a binary min-heap with n elements, what is the worst-case time complexity (Big-O) of removing and returning the minimum element?",
-        "O(log n)", ["log n"], [],
+        "O(log n)", ["log n", "O(logn)", "O(log2 n)", "O(log_2 n)", "logn", "log2 n"], [],
     ),
     _ChatSpec(
         "chat_013", "test", "hard", RiskLevel.LOW,

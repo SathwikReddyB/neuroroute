@@ -182,7 +182,7 @@ Math gold answers are computed in Python; code reference solutions are executed 
 - **Source sentence**: > As of January 2026, VelaGrid Systems employs 148 full-time staff across engineering, field operations, and support.
 
 ### `docs_012` [test | hard | risk=low]
-- **Query**: How much total cash in dollars does a new VelaGrid employee receive in their first 12 months from the one-time home office equipment stipend, 12 months of internet reimbursement, and the annual learning budget combined?
+- **Query**: What is the total dollar value of these benefits that a new VelaGrid employee receives in their first 12 months from the one-time home office equipment stipend, 12 months of internet reimbursement, and the annual learning budget combined?
 - **Gold answer**: `4100`
 - **Acceptable aliases**: `['$4,100']`
 - **Source doc**: `06_hr_and_benefits.md`
@@ -765,7 +765,7 @@ def levenshtein(a: str, b: str) -> int:
 ### `chat_009` [tuning | hard | risk=low]
 - **Query**: What is the worst-case time complexity of binary search on a sorted array of size n?
 - **Gold answer**: `O(log n)`
-- **Acceptable aliases**: `['log n']`
+- **Acceptable aliases**: `['log n', 'O(logn)', 'O(log2 n)', 'O(log_2 n)', 'logn', 'log2 n']`
 
 ### `chat_010` [tuning | hard | risk=low]
 - **Query**: Which transport-layer protocol provides reliable, ordered, connection-oriented byte streams?
@@ -779,7 +779,7 @@ def levenshtein(a: str, b: str) -> int:
 ### `chat_012` [test | hard | risk=low]
 - **Query**: In a binary min-heap with n elements, what is the worst-case time complexity (Big-O) of removing and returning the minimum element?
 - **Gold answer**: `O(log n)`
-- **Acceptable aliases**: `['log n']`
+- **Acceptable aliases**: `['log n', 'O(logn)', 'O(log2 n)', 'O(log_2 n)', 'logn', 'log2 n']`
 
 ### `chat_013` [test | hard | risk=low]
 - **Query**: A snail is at the bottom of a 10-meter well. Each day it climbs up 3 meters, and each night it slides back 2 meters. On which day does the snail reach the top (10 meters)?

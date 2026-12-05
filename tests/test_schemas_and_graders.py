@@ -249,6 +249,36 @@ def test_graders_accept_right_and_reject_wrong() -> None:
     assert grade_case(chat_025, "It is the last module in the pipeline.").passed is False
     assert grade_case(chat_025, "Use fast evaluation.").passed is False
 
+    # FINAL: line grading isolates working steps from final answer
+    assert grade_case(
+        chat_001,
+        "Thinking: gold could be Au or Ag. Wait, silver is Ag, gold is Au.\nFINAL: Au",
+    ).passed is True
+    assert grade_case(
+        math_case,
+        "Step 1: 2400 * 0.88 = 2112 (or maybe 2100). Step 2: 2112 * 1.08 = 2280.96.\nFINAL: $2,280.96",
+    ).passed is True
+
+    # chat_022 requires ALL four ACID terms
+    chat_022 = cases["chat_022"]
+    assert grade_case(chat_022, "FINAL: Atomicity, Consistency, Isolation, Durability").passed is True
+    assert grade_case(chat_022, "FINAL: Atomicity, Consistency, Isolation").passed is False
+
+    # chat_009 / chat_012 accept O(logn) and O(log2 n)
+    for cid in ("chat_009", "chat_012"):
+        assert grade_case(cases[cid], "FINAL: O(log n)").passed is True
+        assert grade_case(cases[cid], "FINAL: O(logn)").passed is True
+        assert grade_case(cases[cid], "FINAL: O(log2 n)").passed is True
+
+    assert "total dollar value of these benefits" in cases["docs_012"].text
+
+    # LaTeX fraction and restated problem-clause regression tests
+    assert grade_case(cases["chat_003"], "FINAL: \\(\\frac{1}{6}\\)").passed is True
+    assert grade_case(
+        cases["math_009"],
+        "Using inclusion-exclusion, 66 + 40 - 13 = 93.\nThus, there are 93 integers between 1 and 200 inclusive that are divisible by 3 or 5.",
+    ).passed is True
+
 
 def test_whole_number_zero_does_not_match_100_or_decimals() -> None:
     zero_case = EvalCase(

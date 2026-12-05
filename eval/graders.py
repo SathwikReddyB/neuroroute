@@ -46,43 +46,72 @@ def _parse_numeric_token(token: str) -> float | None:
         return None
 
 
+def _unwrap_latex(text: str) -> str:
+    """Convert simple LaTeX fractions and inline math delimiters into plain text."""
+    out = re.sub(r"\\(?:d?frac)\{([^{}]+)\}\{([^{}]+)\}", r"\1/\2", text)
+    out = out.replace(r"\(", "").replace(r"\)", "")
+    out = out.replace(r"\[", "").replace(r"\]", "")
+    return out
+
+
 def _has_ambiguous_math_candidates(segment: str, gold_raw: str) -> bool:
-    if "±" in segment:
+    stripped_problem_clauses = re.sub(
+        r"\b(?:divisible\s+by|multiples?\s+of|between|from)\s+[^.;]+",
+        "",
+        segment,
+        flags=re.IGNORECASE,
+    )
+    if "±" in stripped_problem_clauses:
         return True
     for left, right in re.findall(
         r"([-+]?\d+(?:,\d{3})*(?:\.\d+)?%?)\s*(?:\bor\b|/)\s*([-+]?\d+(?:,\d{3})*(?:\.\d+)?%?)",
-        segment,
+        stripped_problem_clauses,
         flags=re.IGNORECASE,
     ):
-        # Allow pure fractions like 3/4 (no spaces around /) when numeric
-        if f"{left}/{right}" in segment and "/" not in gold_raw:
-            pass
         v1 = _parse_numeric_token(left)
         v2 = _parse_numeric_token(right)
         if v1 is not None and v2 is not None and abs(v1 - v2) > 1e-9:
-            # Distinguish space-separated 'a / b' or 'a or b' from compact fraction 'a/b'
-            if re.search(rf"{re.escape(left)}\s+(?:or|/)\s+{re.escape(right)}", segment, re.I):
+            if re.search(
+                rf"{re.escape(left)}\s+(?:or|/)\s+{re.escape(right)}",
+                stripped_problem_clauses,
+                re.I,
+            ):
                 return True
     if re.search(
         r"\b(?:either|between)\s+[-+]?\$?\d+(?:,\d{3})*(?:\.\d+)?\s+(?:or|and)\s+[-+]?\$?\d+",
-        segment,
+        stripped_problem_clauses,
         flags=re.IGNORECASE,
     ):
         return True
     return False
 
 
+def extract_final_answer_line(text: str) -> str:
+    """Return the last 'FINAL: <answer>' payload if present, else the full text."""
+    if not text:
+        return ""
+    matches = re.findall(r"(?im)\bFINAL:\s*(.+)$", text)
+    for candidate in reversed(matches):
+        cleaned = candidate.strip().strip("`").strip()
+        if cleaned.startswith("**") and cleaned.endswith("**") and len(cleaned) > 4:
+            cleaned = cleaned[2:-2].strip()
+        if cleaned:
+            return cleaned
+    return text
+
+
 def extract_final_number(text: str, gold_raw: str = "") -> float | None:
     """Extract the final numerical value from model output, rejecting hedging lists."""
     if not text or not text.strip():
         return None
+    target = _unwrap_latex(extract_final_answer_line(text))
 
     for pattern in (
         r"####\s*([^\n]+)",
         r"\\boxed\{([^}]+)\}",
         r"(?:final\s+answer|answer)\s*(?:is|:|=)\s*(.+?)(?=\.(?:\s|$)|[;\n]|$)",
     ):
-        matches = re.findall(pattern, text, flags=re.IGNORECASE)
+        matches = re.findall(pattern, target, flags=re.IGNORECASE)
         if matches:
             tail = matches[-1]
             if _has_ambiguous_math_candidates(tail, gold_raw):
@@ -93,11 +122,17 @@ def extract_final_number(text: str, gold_raw: str = "") -> float | None:
                 if val is not None:
                     return val
 
-    last_line = [ln.strip() for ln in text.splitlines() if ln.strip()][-1]
-    if _has_ambiguous_math_candidates(last_line, gold_raw):
+    cleaned_fallback = re.sub(
+        r"\b(?:divisible\s+by|multiples?\s+of|between|from)\s+[^.;\n]+",
+        "",
+        target,
+        flags=re.IGNORECASE,
+    )
+    last_lines = [ln.strip() for ln in cleaned_fallback.splitlines() if ln.strip()]
+    if last_lines and _has_ambiguous_math_candidates(last_lines[-1], gold_raw):
         return None
 
-    all_nums = _NUMBER_PATTERN.findall(text)
+    all_nums = _NUMBER_PATTERN.findall(cleaned_fallback) or _NUMBER_PATTERN.findall(target)
     for candidate in reversed(all_nums):
         val = _parse_numeric_token(candidate)
         if val is not None:
@@ -176,7 +211,7 @@ def grade_code(case: EvalCase, prediction: str) -> GradeResult:
 
 
 def _normalize_text(text: str) -> str:
-    cleaned = text.lower().strip()
+    cleaned = _unwrap_latex(text).lower().strip()
     # Strip currency symbols and numeric thousands separators while keeping prose commas.
     cleaned = cleaned.replace("$", "")
     cleaned = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", cleaned)
@@ -326,11 +361,12 @@ def _matches_required_term(norm_pred: str, req: RequiredTerm) -> bool:
 
 
 def _grade_text_fact(case: EvalCase, prediction: str) -> GradeResult:
-    norm_pred = _normalize_text(prediction)
+    graded_text = extract_final_answer_line(prediction)
+    norm_pred = _normalize_text(graded_text)
     if not norm_pred:
         return GradeResult(case.query_id, case.task_type, False, "Empty answer")
 
-    candidate_err = _detect_multiple_candidates(norm_pred, prediction, case)
+    candidate_err = _detect_multiple_candidates(norm_pred, graded_text, case)
     if candidate_err:
         return GradeResult(case.query_id, case.task_type, False, candidate_err)
 
