@@ -6,21 +6,15 @@
 - **Phase 2**: Restricted AST calculator, subprocess code runner, hybrid BM25 + FAISS retriever; 17 unit tests passed + tuning docs hit@3 = 10/10.
 - **Phase 3**: Rule-based estimator with corpus probe, initial graph builder, resilient executor; 40/40 tuning estimator accuracy.
 - **Phase 4**: Confidence checks, diagnosis dispatcher, diagnose-then-escalate controller; 23 unit tests passed.
-- **Phase 5**:
-  - Implemented baselines (`always-small`, `always-medium`, `retrieval+small`, `retrieval+medium`, `fixed`), 9-path static Oracle, and benchmark/chart generator ([eval/baselines.py](file:///Users/sathwik/Development/new-project/eval/baselines.py), [eval/benchmark.py](file:///Users/sathwik/Development/new-project/eval/benchmark.py), [tests/test_benchmark.py](file:///Users/sathwik/Development/new-project/tests/test_benchmark.py)).
-  - Verified 26 unit tests (`pytest -v`: 26 passed in 13.03s) and dry-ran full benchmark on `tuning` split (caught & fixed query-number grounding in `check_docs`, `regenerate_grounded` -> `escalate:medium`, and redundant `7b` calc calls).
-  - Froze code, prompts, and config (`e523be2`, tagged `phase5-frozen-pre-test`), then ran the 60-query `test` benchmark **once** with zero post-test tuning:
-    - `always-small`: **34/60 (56.7%)** [43.3%, 70.0%], p50/p95 total 891/3879 ms, mean est. cost 182.8
-    - `always-medium`: **37/60 (61.7%)** [48.3%, 73.4%], p50/p95 total 7175/23190 ms, mean est. cost 831.8
-    - `retrieval+small`: **43/60 (71.7%)** [60.0%, 83.3%], p50/p95 total 2528/8163 ms, mean est. cost 708.5
-    - `retrieval+medium`: **53/60 (88.3%)** [80.0%, 95.0%], p50/p95 total 10686/34713 ms, mean est. cost 2836.3
-    - `fixed`: **53/60 (88.3%)** [80.0%, 95.0%], p50/p95 total 12768/36443 ms, mean est. cost 4250.8
-    - `neuroroute`: **50/60 (83.3%)** [73.3%, 91.7%], p50/p95 total 4478/34791 ms, mean est. cost 1249.7, esc. rate 46.7%
-    - `oracle`: **58/60 (96.7%)** [91.7%, 100.0%], p50/p95 total 1439/11452 ms, mean est. cost 565.0 (`oracle_none_correct=2`)
-  - Saved raw traces, summary JSON, markdown report, and charts in `eval/results/`.
+- **Phase 5**: Baselines, 9-path static Oracle, frozen 60-query `test` benchmark run once (`e523be2` tagged `phase5-frozen-pre-test`, results saved in `eval/results/`): `neuroroute` 50/60 (83.3%) vs `always-small` 56.7%, `always-medium` 61.7%, `fixed` 88.3%, `oracle` 96.7%, at 3.4x lower cost and 2.9x faster p50 latency than `fixed`.
+- **Phase 6**:
+  - FastAPI backend ([app/api/main.py](file:///Users/sathwik/Development/new-project/app/api/main.py)) with `/health`, `/query`, `/traces`, `/traces/{trace_id}`, `/benchmark` (reads saved test results without rerunning), SQLite persistence, and readable Ollama-down/timeout error handling.
+  - Streamlit dashboard ([ui/dashboard.py](file:///Users/sathwik/Development/new-project/ui/dashboard.py)) with Live Query tab (query box, budget mode, step-by-step execution path, escalation diagnosis & reason, confidence/latency/estimated-cost metrics, low-confidence warning, recent traces) and Benchmark Comparison tab (tables, charts, honest losses, confident wrong answers).
+  - Verified zero frozen router/confidence/config/eval files modified since `phase5-frozen-pre-test`.
+  - Verified all tests (`pytest -v`: 29 passed in 12.56s) and ran 3 non-eval demo queries twice each via FastAPI ([eval/run_demo_queries.py](file:///Users/sathwik/Development/new-project/eval/run_demo_queries.py)).
 
 ## Broken / Blocked
 - None.
 
 ## Next
-- Phase 6: FastAPI server (`app/api/main.py`) and Streamlit dashboard (`ui/dashboard.py`).
+- Phase 7: Tesseract OCR image input (`app/tools/ocr.py`) and optional strong API model check (or Phase 8 if OCR/strong are cut).
