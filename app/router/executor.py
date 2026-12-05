@@ -190,6 +190,13 @@ class GraphExecutor:
                 "Fix the code and return the complete corrected Python implementation."
             )
 
+        if node.params.get("grounded_retry"):
+            parts.append(
+                "IMPORTANT: Your previous draft contained unsupported claims or invalid citations. "
+                "Include ONLY facts explicitly verified in the context documents above and cite [source_doc]. "
+                "Do not invent numbers or details."
+            )
+
         parts.append(f"Query:\n{query.text}")
 
         if estimate.task_type == TaskType.CODE:
@@ -231,8 +238,16 @@ class GraphExecutor:
             max_tokens=max_tokens,
         )
         if resp.success and resp.text:
-            context["latest_answer"] = resp.text
-            context["latest_model_tier"] = node.target
+            if not node.params.get("sample_only"):
+                context["latest_answer"] = resp.text
+                context["latest_model_tier"] = node.target
+                context["latest_model_node_id"] = node.node_id
+                context["verified_for_node_id"] = None
+                if estimate.task_type == TaskType.MATH:
+                    context["latest_math_model_output"] = resp.text
+            else:
+                context["agreement_sample_output"] = resp.text
+                context["agreement_sample_node_id"] = node.node_id
 
         return NodeResult(
             node_id=node.node_id,
@@ -258,16 +273,19 @@ class GraphExecutor:
         query: Query,
         context: dict[str, Any],
     ) -> NodeResult:
-        if not self._registry.has_chat("small"):
+        tier = node.params.get("expr_model") or context.get("latest_model_tier") or "small"
+        if not self._registry.has_chat(tier):
+            tier = "small"
+        if not self._registry.has_chat(tier):
             return NodeResult(
                 node_id=node.node_id,
                 node_type=node.node_type,
                 target=node.target,
                 success=False,
-                error="Small model required to extract arithmetic expression",
+                error="No model available to extract arithmetic expression",
             )
 
-        model = self._registry.get_chat("small")
+        model = self._registry.get_chat(tier)
         prompt_parts = []
         if context.get("retrieved_chunks"):
             prompt_parts.append("Context:\n" + _format_chunks(context["retrieved_chunks"]))
@@ -307,7 +325,7 @@ class GraphExecutor:
 
         if calc_res.success:
             final_text = f"Calculated ({expr}) = {calc_res.formatted}\nFINAL: {calc_res.formatted}"
-            if node.params.get("overwrite_answer", True):
+            if node.params.get("adopt_calc", False) or not context.get("latest_answer"):
                 context["latest_answer"] = final_text
             return NodeResult(
                 node_id=node.node_id,
@@ -352,6 +370,7 @@ class GraphExecutor:
         extracted = extract_code_block(raw_code)
         res = run_python_code(extracted, tests=query.example_tests or None)
         artifacts = {
+            "success": res.success,
             "syntax_ok": res.syntax_ok,
             "timed_out": res.timed_out,
             "returncode": res.returncode,
@@ -413,6 +432,13 @@ class GraphExecutor:
             m = re.findall(r"(?im)\bVERDICT:\s*(PASS|FAIL)\b", resp.text)
             if m:
                 verdict = m[-1].upper()
+        if resp.success:
+            context["latest_verify_result"] = {
+                "node_id": node.node_id,
+                "verdict": verdict,
+                "raw": resp.text,
+            }
+            context["verified_for_node_id"] = context.get("latest_model_node_id")
         return NodeResult(
             node_id=node.node_id,
             node_type=node.node_type,

@@ -50,8 +50,10 @@ class RetrievalProbeConfig(BaseModel):
 
     enabled: bool = True
     top_k: int = Field(default=3, ge=1)
-    vector_threshold: float = 0.57
-    bm25_threshold: float = 4.5
+    vector_threshold: float = 0.68
+    bm25_threshold: float = 5.0
+    mid_vector_threshold: float = 0.59
+    high_bm25_threshold: float = 10.0
     bm25_only_threshold: float = 10.5
 
 
@@ -71,6 +73,30 @@ class EstimatorConfig(BaseModel):
     hard_keywords: list[str] = Field(default_factory=list)
     retrieval_probe: RetrievalProbeConfig = Field(default_factory=RetrievalProbeConfig)
     difficulty: DifficultyThresholds = Field(default_factory=DifficultyThresholds)
+
+
+class ConfidenceConfig(BaseModel):
+    """Confidence scoring and agreement thresholds loaded from config.yaml."""
+
+    agreement_temperature: float = 0.7
+    agreement_seed_offset: int = 1
+    agreement_pass_score: float = 0.86
+    agreement_verified_score: float = 0.94
+    agreement_fail_score: float = 0.35
+    math_match_score: float = 0.92
+    math_verified_score: float = 0.96
+    math_mismatch_score: float = 0.20
+    math_no_expr_score: float = 0.25
+    code_tests_pass_score: float = 0.90
+    code_tests_verified_score: float = 0.95
+    code_no_tests_cap: float = 0.78
+    code_fail_score: float = 0.20
+    docs_grounded_score: float = 0.88
+    docs_uncited_score: float = 0.83
+    docs_verified_score: float = 0.94
+    docs_unsupported_score: float = 0.40
+    docs_missing_facts_score: float = 0.20
+    verifier_fail_cap: float = 0.55
 
 
 class StorageConfig(BaseModel):
@@ -96,6 +122,7 @@ class AppConfig(BaseModel):
     )
     storage: StorageConfig = Field(default_factory=StorageConfig)
     estimator: EstimatorConfig = Field(default_factory=EstimatorConfig)
+    confidence: ConfidenceConfig = Field(default_factory=ConfidenceConfig)
     strong_api_key: str | None = None
 
     def get_escalation_order(self, task_type: str) -> list[str]:

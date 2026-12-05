@@ -88,6 +88,13 @@ def build_initial_graph(
             start_model,
             f"Synthesize grounded answer from retrieved chunks using {start_model}.",
         )
+        if "calculator" in estimate.capabilities and query.budget != BudgetMode.FAST:
+            append_node(
+                nodes,
+                NodeType.TOOL,
+                "calculator",
+                "Docs query requires quantitative calculation; verify arithmetic.",
+            )
 
     elif estimate.task_type == TaskType.MATH:
         append_node(

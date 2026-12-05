@@ -57,13 +57,13 @@ budgets:
     confidence_threshold: 0.70
     max_steps: 4
   balanced:
-    max_latency_ms: 12000.0
-    max_cost_units: 4000.0
+    max_latency_ms: 20000.0
+    max_cost_units: 6000.0
     confidence_threshold: 0.80
     max_steps: 4
   careful:
-    max_latency_ms: 30000.0
-    max_cost_units: 10000.0
+    max_latency_ms: 45000.0
+    max_cost_units: 12000.0
     confidence_threshold: 0.90
     max_steps: 4
 
@@ -131,8 +131,7 @@ estimator:
     - "interest"
     - "tax"
     - "bill"
-    - "sla"
-    - "credit"
+    - "service credit"
     - "outage"
     - "incident"
     - "p1"
@@ -168,9 +167,32 @@ estimator:
   retrieval_probe:
     enabled: true
     top_k: 3
-    vector_threshold: 0.57
-    bm25_threshold: 4.5
+    vector_threshold: 0.68
+    bm25_threshold: 5.0
+    mid_vector_threshold: 0.59
+    high_bm25_threshold: 10.0
     bm25_only_threshold: 10.5
   difficulty:
     easy_max: 0.35
     hard_min: 0.65
+
+confidence:
+  agreement_temperature: 0.7
+  agreement_seed_offset: 1
+  agreement_pass_score: 0.86
+  agreement_verified_score: 0.94
+  agreement_fail_score: 0.35
+  math_match_score: 0.92
+  math_verified_score: 0.96
+  math_mismatch_score: 0.20
+  math_no_expr_score: 0.25
+  code_tests_pass_score: 0.90
+  code_tests_verified_score: 0.95
+  code_no_tests_cap: 0.78
+  code_fail_score: 0.20
+  docs_grounded_score: 0.88
+  docs_uncited_score: 0.83
+  docs_verified_score: 0.94
+  docs_unsupported_score: 0.40
+  docs_missing_facts_score: 0.20
+  verifier_fail_cap: 0.55

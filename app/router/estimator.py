@@ -12,7 +12,7 @@ from app.tools.retrieval import HybridRetriever
 _NUMBER_RE = re.compile(r"(?<!\w)\d+(?:,\d{3})*(?:\.\d+)?%?")
 _DEF_RE = re.compile(r"\bdef\s+[a-zA-Z_]\w*\s*\(")
 _TYPE_ARROW_RE = re.compile(r"->\s*(?:int|float|str|bool|list|dict|tuple|None)")
-_ARITH_OP_RE = re.compile(r"\d\s*[+\-*/^=]\s*[\da-zA-Z]")
+_ARITH_OP_RE = re.compile(r"(?:\d\s*[+*/^=]\s*\d|\d\s+-\s+\d)")
 
 
 def _contains_keyword(text_lower: str, keyword: str) -> bool:
@@ -86,8 +86,14 @@ class ComplexityEstimator:
                     probe_chunks = [c.model_dump() for c in probe.chunks]
                     if probe.vector_used:
                         docs_hit = (
-                            probe_vec >= rp.vector_threshold
-                            and probe_bm25 >= rp.bm25_threshold
+                            (
+                                probe_vec >= rp.vector_threshold
+                                and probe_bm25 >= rp.bm25_threshold
+                            )
+                            or (
+                                probe_vec >= rp.mid_vector_threshold
+                                and probe_bm25 >= rp.high_bm25_threshold
+                            )
                         )
                     else:
                         docs_hit = probe_bm25 >= rp.bm25_only_threshold
