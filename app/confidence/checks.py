@@ -286,6 +286,7 @@ def check_docs(
     calc_result: dict[str, Any] | None,
     verify_result: dict[str, Any] | None,
     cfg: ConfidenceConfig,
+    query_text: str = "",
 ) -> Diagnosis:
     """Verify docs answer has retrieved support, valid citations, and grounded claims."""
     if not retrieved_chunks:
@@ -308,7 +309,7 @@ def check_docs(
 
     retrieved_docs = {c["source_doc"] for c in retrieved_chunks}
     combined_chunks_norm = _normalize_for_grounding(
-        "\n".join(c["text"] for c in retrieved_chunks)
+        "\n".join(c["text"] for c in retrieved_chunks) + "\n" + query_text
     )
 
     citations = _CITATION_RE.findall(answer_text)

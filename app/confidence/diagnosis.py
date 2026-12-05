@@ -80,6 +80,7 @@ def diagnose_state(
             calc_result=context.get("calc_result"),
             verify_result=verify_result,
             cfg=config.confidence,
+            query_text=query.text,
         )
 
     return check_agreement(

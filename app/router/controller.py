@@ -175,7 +175,13 @@ class NeuroRouteController:
             if "add_calculator" not in attempted and not calc_ok:
                 return "add_calculator", {}
             if next_tier and f"escalate:{next_tier}" not in attempted:
-                return f"escalate:{next_tier}", {"tier": next_tier, "rerun_calc": True}
+                return f"escalate:{next_tier}", {"tier": next_tier, "rerun_calc": not calc_ok}
+            if (
+                calc_ok
+                and f"rerun_calc:{current_tier}" not in attempted
+                and current_tier != "small"
+            ):
+                return f"rerun_calc:{current_tier}", {"tier": current_tier}
             return None
 
         if diag.code == DiagnosisCode.CODE_FAILS_CHECKS:
@@ -343,6 +349,18 @@ class NeuroRouteController:
                 "verifier",
                 "Verification step required by risk/budget or diagnosis.",
             )
+        elif action_key.startswith("rerun_calc:"):
+            self._run_node(
+                nodes,
+                results,
+                query,
+                estimate,
+                context,
+                NodeType.TOOL,
+                "calculator",
+                f"Re-evaluate calculator expression using escalated tier '{payload['tier']}'.",
+                params={"adopt_calc": False, "expr_model": payload["tier"]},
+            )
         elif action_key.startswith("escalate:"):
             tier = payload["tier"]
             self._run_node(
@@ -409,6 +427,8 @@ class NeuroRouteController:
 
         while True:
             if self._budget_exceeded(estimate, results, budget_cfg):
+                if context.get("latest_answer") and results and results[-1].success:
+                    best_answer = context["latest_answer"]
                 total_lat, _, _, total_cost = self._totals(estimate, results)
                 diagnoses.append(
                     Diagnosis(
@@ -470,7 +490,8 @@ class NeuroRouteController:
             if (
                 prev_score is not None
                 and diag.score <= prev_score
-                and last_action_type not in ("repair", "add_calculator", "add_retrieval")
+                and last_action_type
+                not in ("repair", "add_calculator", "add_retrieval", "regenerate_grounded")
             ):
                 stop_reason = StopReason.NO_IMPROVEMENT
                 break

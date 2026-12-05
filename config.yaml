@@ -57,7 +57,7 @@ budgets:
     confidence_threshold: 0.70
     max_steps: 4
   balanced:
-    max_latency_ms: 20000.0
+    max_latency_ms: 30000.0
     max_cost_units: 6000.0
     confidence_threshold: 0.80
     max_steps: 4
