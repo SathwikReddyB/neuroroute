@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from eval.schemas import EvalCase
+from eval.schemas import EvalCase, RequiredTerm
 
 
 @dataclass
@@ -27,6 +27,11 @@ class GradeResult:
 _NUMBER_PATTERN = re.compile(
     r"[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:/\d+)?%?"
 )
+_NUMERIC_TEXT_RE = re.compile(r"^[-+]?\d+(?:\.\d+)?%?$")
+_AMBIGUOUS_MATH_TAIL_RE = re.compile(
+    r"(?:\b\d+(?:\.\d+)?\s*(?:or|/)\s*\d+(?:\.\d+)?\b|±)",
+    flags=re.IGNORECASE,
+)
 
 
 def _parse_numeric_token(token: str) -> float | None:
@@ -41,8 +46,34 @@ def _parse_numeric_token(token: str) -> float | None:
         return None
 
 
-def extract_final_number(text: str) -> float | None:
-    """Extract the final numerical value from model output."""
+def _has_ambiguous_math_candidates(segment: str, gold_raw: str) -> bool:
+    if "±" in segment:
+        return True
+    for left, right in re.findall(
+        r"([-+]?\d+(?:,\d{3})*(?:\.\d+)?%?)\s*(?:\bor\b|/)\s*([-+]?\d+(?:,\d{3})*(?:\.\d+)?%?)",
+        segment,
+        flags=re.IGNORECASE,
+    ):
+        # Allow pure fractions like 3/4 (no spaces around /) when numeric
+        if f"{left}/{right}" in segment and "/" not in gold_raw:
+            pass
+        v1 = _parse_numeric_token(left)
+        v2 = _parse_numeric_token(right)
+        if v1 is not None and v2 is not None and abs(v1 - v2) > 1e-9:
+            # Distinguish space-separated 'a / b' or 'a or b' from compact fraction 'a/b'
+            if re.search(rf"{re.escape(left)}\s+(?:or|/)\s+{re.escape(right)}", segment, re.I):
+                return True
+    if re.search(
+        r"\b(?:either|between)\s+[-+]?\$?\d+(?:,\d{3})*(?:\.\d+)?\s+(?:or|and)\s+[-+]?\$?\d+",
+        segment,
+        flags=re.IGNORECASE,
+    ):
+        return True
+    return False
+
+
+def extract_final_number(text: str, gold_raw: str = "") -> float | None:
+    """Extract the final numerical value from model output, rejecting hedging lists."""
     if not text or not text.strip():
         return None
 
@@ -53,11 +84,18 @@ def extract_final_number(text: str) -> float | None:
     ):
         matches = re.findall(pattern, text, flags=re.IGNORECASE)
         if matches:
-            nums = _NUMBER_PATTERN.findall(matches[-1])
+            tail = matches[-1]
+            if _has_ambiguous_math_candidates(tail, gold_raw):
+                return None
+            nums = _NUMBER_PATTERN.findall(tail)
             if nums:
                 val = _parse_numeric_token(nums[-1])
                 if val is not None:
                     return val
+
+    last_line = [ln.strip() for ln in text.splitlines() if ln.strip()][-1]
+    if _has_ambiguous_math_candidates(last_line, gold_raw):
+        return None
 
     all_nums = _NUMBER_PATTERN.findall(text)
     for candidate in reversed(all_nums):
@@ -73,9 +111,14 @@ def grade_math(case: EvalCase, prediction: str) -> GradeResult:
     if gold is None:
         raise ValueError(f"Invalid numeric gold_answer for {case.query_id}: {case.gold_answer}")
 
-    pred = extract_final_number(prediction)
+    pred = extract_final_number(prediction, case.gold_answer)
     if pred is None or math.isnan(pred) or math.isinf(pred):
-        return GradeResult(case.query_id, case.task_type, False, "No numeric answer found")
+        return GradeResult(
+            case.query_id,
+            case.task_type,
+            False,
+            "No unambiguous numeric answer found",
+        )
 
     tol = max(1e-4, 1e-4 * abs(gold))
     if abs(pred - gold) <= tol:
@@ -134,7 +177,9 @@ def grade_code(case: EvalCase, prediction: str) -> GradeResult:
 
 def _normalize_text(text: str) -> str:
     cleaned = text.lower().strip()
-    cleaned = cleaned.replace("$", "").replace(",", "")
+    # Strip currency symbols and numeric thousands separators while keeping prose commas.
+    cleaned = cleaned.replace("$", "")
+    cleaned = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned)
     return cleaned
 
@@ -143,8 +188,141 @@ def _contains_phrase(haystack_norm: str, needle_raw: str) -> bool:
     needle = _normalize_text(needle_raw)
     if not needle:
         return False
-    pattern = rf"(?<!\w){re.escape(needle)}(?!\w)"
+
+    if _NUMERIC_TEXT_RE.match(needle):
+        left = r"(?<![\w.])" if needle.startswith("-") else r"(?<![\w.-])"
+        right = r"(?!\w|\.\d)" if needle.endswith("%") else r"(?![\w%]|\.\d)"
+        pattern = rf"{left}{re.escape(needle)}{right}"
+        return re.search(pattern, haystack_norm) is not None
+
+    if needle[0].isdigit():
+        left = r"(?<![\w.-])"
+    elif needle[0] in "-[":
+        left = r"(?<!\w)"
+    else:
+        left = r"(?<![\w-])"
+
+    if needle[-1].isdigit():
+        right = r"(?![\w%-]|\.\d)"
+    elif needle[-1] in "-]":
+        right = r"(?!\w)"
+    else:
+        right = r"(?![\w-])"
+
+    pattern = rf"{left}{re.escape(needle)}{right}"
     return re.search(pattern, haystack_norm) is not None
+
+
+def _allowed_variants(case: EvalCase) -> set[str]:
+    allowed = {_normalize_text(case.gold_answer)}
+    for alias in case.acceptable_answers:
+        allowed.add(_normalize_text(alias))
+    for req in case.required_terms:
+        if isinstance(req, list):
+            for variant in req:
+                allowed.add(_normalize_text(variant))
+        else:
+            allowed.add(_normalize_text(req))
+    return allowed
+
+
+_BOUND_MODIFIERS = frozenset(
+    {
+        "higher",
+        "later",
+        "newer",
+        "more",
+        "above",
+        "greater",
+        "less",
+        "fewer",
+        "lower",
+        "earlier",
+        "older",
+        "sooner",
+    }
+)
+
+
+_PROSE_CONNECTORS = frozenset(
+    {"and", "the", "a", "an", "to", "in", "for", "of", "with", "when", "if", "that", "which", "is", "are"}
+)
+
+
+def _detect_multiple_candidates(norm_pred: str, raw_pred: str, case: EvalCase) -> str | None:
+    """Reject responses that hedge or enumerate multiple competing candidate answers."""
+    allowed = [a for a in _allowed_variants(case) if a]
+
+    # 0. Explicit 'either ... or ...' hedging when an expected answer appears inside it.
+    for left_clause, right_clause in re.findall(
+        r"\beither\b([^.\n;]{1,80})\bor\b([^.\n;]{1,80})", norm_pred
+    ):
+        left_in = any(_contains_phrase(left_clause, a) for a in allowed)
+        right_in = any(_contains_phrase(right_clause, a) for a in allowed)
+        if left_in != right_in:
+            return f"Hedging 'either ... or ...' alternatives: '{left_clause.strip()}' vs '{right_clause.strip()}'"
+
+    # 1. Explicit '<allowed> or <other>' / '<other> or <allowed>' (and '/') hedging.
+    for cand in allowed:
+        for m in re.finditer(
+            rf"(?<!\w){re.escape(cand)}(?:\s+or\s+|\s*/\s*)([a-z0-9_.\-%+]+(?:\s+[a-z0-9_.\-%+]+)?)",
+            norm_pred,
+        ):
+            other_full = m.group(1).strip(".,;:!?()[]'\" ")
+            other_first = other_full.split()[0] if other_full else ""
+            if not other_full:
+                continue
+            if any(_contains_phrase(other_full, a) or _contains_phrase(other_first, a) for a in allowed):
+                continue
+            if other_first in _BOUND_MODIFIERS and not other_full.startswith(("less than", "more than")):
+                continue
+            if other_first in _PROSE_CONNECTORS:
+                continue
+            return f"Multiple candidate alternatives found ('{cand}' vs '{other_full}')"
+
+        for m in re.finditer(
+            rf"([a-z0-9_.\-%+]+)(?:\s+or\s+|\s*/\s*){re.escape(cand)}(?!\w)",
+            norm_pred,
+        ):
+            other = m.group(1).strip(".,;:!?()[]'\" ")
+            if not other:
+                continue
+            if any(_contains_phrase(other, a) for a in allowed):
+                continue
+            if other in _BOUND_MODIFIERS or other in _PROSE_CONNECTORS:
+                continue
+            return f"Multiple candidate alternatives found ('{other}' vs '{cand}')"
+
+    # 2. Comma-separated or numbered/bulleted multi-option lists for single-slot queries.
+    if not case.required_terms and not case.gold_answer.startswith("["):
+        # Check numbered/bulleted multi-line lists (e.g. "1. Au\n2. Ag") on raw text.
+        list_lines = re.findall(r"(?m)^\s*(?:\d+[.)]|[-*])\s+\S+", raw_pred)
+        if len(list_lines) >= 2:
+            return "Multiple list candidates given for single answer"
+
+        # Check comma-separated candidate list like "Au, Ag, or Cu" / "Tokyo, Kyoto, Osaka"
+        comma_match = re.search(
+            r"([a-z0-9_.+-]+(?:\s*,\s*[a-z0-9_.+-]+){2,})",
+            norm_pred,
+        )
+        if comma_match:
+            items = [
+                p.strip(".,;:!?()[]'\" ")
+                for p in comma_match.group(1).split(",")
+                if p.strip()
+            ]
+            if len(items) >= 3 and any(
+                any(_contains_phrase(item, a) for a in allowed if a) for item in items
+            ):
+                return f"Multiple comma-listed candidates: {items}"
+
+    return None
+
+
+def _matches_required_term(norm_pred: str, req: RequiredTerm) -> bool:
+    if isinstance(req, list):
+        return any(_contains_phrase(norm_pred, variant) for variant in req)
+    return _contains_phrase(norm_pred, req)
 
 
 def _grade_text_fact(case: EvalCase, prediction: str) -> GradeResult:
@@ -152,31 +330,44 @@ def _grade_text_fact(case: EvalCase, prediction: str) -> GradeResult:
     if not norm_pred:
         return GradeResult(case.query_id, case.task_type, False, "Empty answer")
 
-    candidates = [case.gold_answer, *case.acceptable_answers]
-    matched_candidate = any(_contains_phrase(norm_pred, cand) for cand in candidates)
-    if not matched_candidate:
+    candidate_err = _detect_multiple_candidates(norm_pred, prediction, case)
+    if candidate_err:
+        return GradeResult(case.query_id, case.task_type, False, candidate_err)
+
+    if case.required_terms:
+        missing = [
+            req
+            for req in case.required_terms
+            if not _matches_required_term(norm_pred, req)
+        ]
+        if missing:
+            return GradeResult(
+                case.query_id,
+                case.task_type,
+                False,
+                f"Missing required terms: {missing}",
+            )
         return GradeResult(
             case.query_id,
             case.task_type,
-            False,
-            f"Missing expected answer '{case.gold_answer}'",
+            True,
+            f"Matched all {len(case.required_terms)} required terms",
         )
 
-    missing_terms = [
-        term for term in case.required_terms if not _contains_phrase(norm_pred, term)
-    ]
-    if missing_terms:
-        return GradeResult(
-            case.query_id,
-            case.task_type,
-            False,
-            f"Missing required terms: {missing_terms}",
-        )
-    return GradeResult(case.query_id, case.task_type, True, f"Matched '{case.gold_answer}'")
+    candidates = [case.gold_answer, *case.acceptable_answers]
+    if any(_contains_phrase(norm_pred, cand) for cand in candidates):
+        return GradeResult(case.query_id, case.task_type, True, f"Matched '{case.gold_answer}'")
+
+    return GradeResult(
+        case.query_id,
+        case.task_type,
+        False,
+        f"Missing expected answer '{case.gold_answer}'",
+    )
 
 
 def grade_docs(case: EvalCase, prediction: str) -> GradeResult:
-    """Grade docs answers by verifying expected fact and required terms."""
+    """Grade docs answers by verifying expected fact and all required terms."""
     return _grade_text_fact(case, prediction)
 
 

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Union
 
 from pydantic import BaseModel, Field
 
-from app.core.models import BudgetMode, Query, RiskLevel, TaskType
+from app.core.models import BudgetMode, Query, RiskLevel
+
+
+RequiredTerm = Union[str, list[str]]
 
 
 class EvalCase(BaseModel):
@@ -20,7 +23,7 @@ class EvalCase(BaseModel):
     text: str
     gold_answer: str
     acceptable_answers: list[str] = Field(default_factory=list)
-    required_terms: list[str] = Field(default_factory=list)
+    required_terms: list[RequiredTerm] = Field(default_factory=list)
     example_tests: list[str] = Field(default_factory=list)
     hidden_tests: list[str] = Field(default_factory=list)
     reference_solution: str | None = None

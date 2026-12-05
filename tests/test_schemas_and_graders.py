@@ -167,9 +167,12 @@ def test_dataset_balance_split_and_integrity() -> None:
     docs_cases = [c for c in cases if c.task_type == "docs"]
     for c in docs_cases:
         assert c.source_doc and c.source_sentence
-        doc_text = (DOCS_DIR / c.source_doc).read_text(encoding="utf-8")
+        combined = "\n".join(
+            (DOCS_DIR / name.strip()).read_text(encoding="utf-8")
+            for name in c.source_doc.split("+")
+        )
         parts = [s.strip() for s in c.source_sentence.split(". ") if s.strip()]
-        assert all(part in doc_text for part in parts)
+        assert all(part in combined for part in parts)
 
     code_cases = [c for c in cases if c.task_type == "code"]
     for c in code_cases:
@@ -189,25 +192,78 @@ def test_graders_accept_right_and_reject_wrong() -> None:
     assert grade_case(math_case, "#### 2280.96").passed is True
     assert grade_case(math_case, "The final invoice is 2100.00").passed is False
     assert grade_case(math_case, "I cannot solve this.").passed is False
+    assert grade_case(math_case, "Answer: 2280.96 or 2100.00").passed is False
+    assert grade_case(math_case, "#### 2280.96 / 2100").passed is False
 
-    # Code (including passing example_tests but failing hidden_tests!)
-    code_case = cases["code_002"]
-    assert grade_case(code_case, f"```python\n{code_case.reference_solution}\n```").passed is True
+    # Code (including passing example_tests but failing hidden_tests, and repeated spaces on code_012)
+    code_003 = cases["code_003"]
+    assert grade_case(code_003, f"```python\n{code_003.reference_solution}\n```").passed is True
     cheating_solution = (
-        "def is_palindrome(s: str) -> bool:\n"
-        "    return s == 'A man, a plan, a canal: Panama'\n"
+        "def rotate_matrix_90(matrix: list[list[int]]) -> list[list[int]]:\n"
+        "    return [[3, 1], [4, 2]] if matrix else []\n"
     )
-    assert grade_case(code_case, cheating_solution).passed is False
-    assert grade_case(code_case, "def is_palindrome(s): syntax error here").passed is False
+    assert grade_case(code_003, cheating_solution).passed is False
+    assert grade_case(code_003, "def rotate_matrix_90(m): syntax error").passed is False
 
-    # Docs
-    docs_case = cases["docs_003"]
-    assert grade_case(docs_case, "The Growth plan costs $1,850 per month.").passed is True
-    assert grade_case(docs_case, "The Growth plan costs 1850.").passed is True
-    assert grade_case(docs_case, "The Growth plan costs $490 per month.").passed is False
+    code_012 = cases["code_012"]
+    assert "repeated spaces" in code_012.text
+    assert grade_case(code_012, code_012.reference_solution or "").passed is True
+    naive_split = "def reverse_words(sentence: str) -> str:\n    return ' '.join(sentence.split(' ')[::-1])\n"
+    assert grade_case(code_012, naive_split).passed is False
 
-    # Chat (and boundary check so 'Au' does not match 'because')
-    chat_case = cases["chat_001"]
-    assert grade_case(chat_case, "The chemical symbol for gold is Au.").passed is True
-    assert grade_case(chat_case, "It is shiny because of electrons.").passed is False
-    assert grade_case(chat_case, "Ag").passed is False
+    # Docs: required_terms require ALL slots, fair variants allowed, partial rejected
+    docs_023 = cases["docs_023"]
+    assert grade_case(docs_023, "It lasted 42 minutes due to a 120s timeout.").passed is True
+    assert grade_case(docs_023, "It lasted 42 minutes.").passed is False
+    assert grade_case(docs_023, "The timeout was 120 seconds.").passed is False
+    assert grade_case(docs_023, "It lasted 42 minutes or 15 minutes with a 120s timeout.").passed is False
+
+    docs_024 = cases["docs_024"]
+    assert grade_case(docs_024, "Onboarding takes six weeks and Week 5 runs shadow telemetry.").passed is True
+    assert grade_case(docs_024, "Onboarding takes six weeks.").passed is False
+
+    # Chat: whole-token/number matching, no substring false positives, reject multi-candidate lists
+    chat_001 = cases["chat_001"]
+    assert grade_case(chat_001, "The chemical symbol for gold is Au.").passed is True
+    assert grade_case(chat_001, "It is shiny because of electrons.").passed is False
+    assert grade_case(chat_001, "Au or Ag").passed is False
+    assert grade_case(chat_001, "Au/Ag").passed is False
+    assert grade_case(chat_001, "Au, Ag, or Cu").passed is False
+    assert grade_case(chat_001, "1. Au\n2. Ag").passed is False
+
+    chat_004 = cases["chat_004"]
+    assert grade_case(chat_004, "greater than 50%").passed is True
+    assert grade_case(chat_004, "Either greater than 50% or less than 50%.").passed is False
+
+    chat_015 = cases["chat_015"]
+    assert grade_case(chat_015, "5 minutes").passed is True
+    assert grade_case(chat_015, "15 minutes").passed is False
+    assert grade_case(chat_015, "5.5 minutes").passed is False
+
+    chat_019 = cases["chat_019"]
+    assert grade_case(chat_019, "git switch -c feature").passed is True
+    assert grade_case(chat_019, "git checkout -b feature").passed is False
+
+    chat_025 = cases["chat_025"]
+    assert grade_case(chat_025, "Use the ast module.").passed is True
+    assert grade_case(chat_025, "It is the last module in the pipeline.").passed is False
+    assert grade_case(chat_025, "Use fast evaluation.").passed is False
+
+
+def test_whole_number_zero_does_not_match_100_or_decimals() -> None:
+    zero_case = EvalCase(
+        query_id="zero_test",
+        task_type="chat",
+        split="tuning",
+        difficulty="easy",
+        risk=RiskLevel.LOW,
+        text="What is the freezing point of water in Celsius?",
+        gold_answer="0",
+    )
+    assert grade_case(zero_case, "0").passed is True
+    assert grade_case(zero_case, "0°C").passed is True
+    assert grade_case(zero_case, "100").passed is False
+    assert grade_case(zero_case, "100.0").passed is False
+    assert grade_case(zero_case, "0.5").passed is False
+    assert grade_case(zero_case, "-0").passed is False
+

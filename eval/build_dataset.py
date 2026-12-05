@@ -10,7 +10,7 @@ from typing import Callable
 
 from app.core.models import RiskLevel
 from eval.graders import grade_case, run_python_tests
-from eval.schemas import EvalCase
+from eval.schemas import EvalCase, RequiredTerm
 
 
 EVAL_DIR = Path(__file__).resolve().parent
@@ -38,9 +38,10 @@ class _DocsSpec:
     text: str
     gold_answer: str
     acceptable_answers: list[str]
-    required_terms: list[str]
+    required_terms: list[RequiredTerm]
     source_doc: str
     source_sentence: str
+    sample_valid_answer: str | None = None
 
 
 @dataclass
@@ -64,7 +65,7 @@ class _ChatSpec:
     text: str
     gold_answer: str
     acceptable_answers: list[str]
-    required_terms: list[str]
+    required_terms: list[RequiredTerm]
 
 
 def _fmt_dec(val: Decimal) -> str:
@@ -83,14 +84,14 @@ MATH_SPECS: list[_MathSpec] = [
         lambda: str(147 + 286),
     ),
     _MathSpec(
-        "math_002", "tuning", "easy", RiskLevel.LOW,
-        "A store sells 14 notebooks at $6 each. What is the total cost in dollars?",
-        lambda: str(14 * 6),
+        "math_002", "tuning", "hard", RiskLevel.LOW,
+        "A warehouse ships 18 crates weighing 24 kg each and 12 crates weighing 35 kg each. After unloading 25% of the total weight at the first stop, how many kg remain on the truck?",
+        lambda: _fmt_dec(Decimal("0.75") * (Decimal(18 * 24 + 12 * 35))),
     ),
     _MathSpec(
-        "math_003", "tuning", "easy", RiskLevel.LOW,
-        "What is 15% of 420?",
-        lambda: _fmt_dec(Decimal("0.15") * Decimal("420")),
+        "math_003", "tuning", "hard", RiskLevel.LOW,
+        "A store marks up a $120 wholesale item by 40%, then offers a 15% seasonal discount on the marked-up price. What is the final selling price in dollars?",
+        lambda: _fmt_dec(Decimal("120") * Decimal("1.40") * Decimal("0.85")),
     ),
     _MathSpec(
         "math_004", "tuning", "medium", RiskLevel.LOW,
@@ -108,9 +109,9 @@ MATH_SPECS: list[_MathSpec] = [
         lambda: str((30 * 8 * 6) // (5 * 4)),
     ),
     _MathSpec(
-        "math_007", "tuning", "medium", RiskLevel.LOW,
-        "Find the perimeter of a rectangle with area 168 and width 12.",
-        lambda: str(2 * (12 + (168 // 12))),
+        "math_007", "tuning", "hard", RiskLevel.LOW,
+        "A rectangle's length is 5 cm more than twice its width. If its perimeter is 64 cm, what is its area in square cm?",
+        lambda: str(((64 // 2 - 5) // 3) * (2 * ((64 // 2 - 5) // 3) + 5)),
     ),
     _MathSpec(
         "math_008", "tuning", "hard", RiskLevel.HIGH,
@@ -134,19 +135,19 @@ MATH_SPECS: list[_MathSpec] = [
         lambda: str(1024 - 389),
     ),
     _MathSpec(
-        "math_012", "test", "easy", RiskLevel.LOW,
-        "What is 23 multiplied by 19?",
-        lambda: str(23 * 19),
+        "math_012", "test", "hard", RiskLevel.LOW,
+        "Tank A holds 420 liters and drains at 15 liters/minute. Tank B starts empty and fills at 20 liters/minute. After how many minutes will both tanks hold the exact same volume of water?",
+        lambda: str(420 // (15 + 20)),
     ),
     _MathSpec(
-        "math_013", "test", "easy", RiskLevel.LOW,
-        "Divide 1,152 equally among 16 boxes. How many items are in each box?",
-        lambda: str(1152 // 16),
+        "math_013", "test", "hard", RiskLevel.LOW,
+        "A commuter drives 120 km at 60 km/h and returns along the same 120 km route at 40 km/h. What is the average speed for the entire round trip in km/h?",
+        lambda: _fmt_dec(Decimal("240") / (Decimal("120") / Decimal("60") + Decimal("120") / Decimal("40"))),
     ),
     _MathSpec(
-        "math_014", "test", "easy", RiskLevel.LOW,
-        "What is the average of 18, 24, 31, and 27?",
-        lambda: _fmt_dec(Decimal(18 + 24 + 31 + 27) / Decimal(4)),
+        "math_014", "test", "hard", RiskLevel.LOW,
+        "In a class of 40 students, 24 take physics, 18 take chemistry, and 7 take neither subject. How many students take both physics and chemistry?",
+        lambda: str(24 + 18 - (40 - 7)),
     ),
     _MathSpec(
         "math_015", "test", "medium", RiskLevel.LOW,
@@ -154,9 +155,9 @@ MATH_SPECS: list[_MathSpec] = [
         lambda: _fmt_dec(Decimal("160") * Decimal("0.75") - Decimal("12")),
     ),
     _MathSpec(
-        "math_016", "test", "medium", RiskLevel.LOW,
-        "A right triangle has legs of length 9 and 40. What is the length of its hypotenuse?",
-        lambda: str(math.isqrt(9 * 9 + 40 * 40)),
+        "math_016", "test", "hard", RiskLevel.LOW,
+        "A book has pages numbered sequentially starting at 1. If 492 digits in total are used to number all pages, how many pages does the book have?",
+        lambda: str(9 + 90 + (492 - 9 * 1 - 90 * 2) // 3),
     ),
     _MathSpec(
         "math_017", "test", "medium", RiskLevel.HIGH,
@@ -164,9 +165,13 @@ MATH_SPECS: list[_MathSpec] = [
         lambda: str((12 * 75) // 3),
     ),
     _MathSpec(
-        "math_018", "test", "medium", RiskLevel.LOW,
-        "What is the sum of all odd integers from 1 to 49 inclusive?",
-        lambda: str(sum(range(1, 50, 2))),
+        "math_018", "test", "hard", RiskLevel.LOW,
+        "Alice can paint a room in 6 hours and Bob can paint it in 10 hours. Alice works alone for 2 hours before Bob joins her. How many total hours from when Alice started does it take to finish the room?",
+        lambda: _fmt_dec(
+            Decimal("2")
+            + (Decimal("1") - Decimal("2") / Decimal("6"))
+            / (Decimal("1") / Decimal("6") + Decimal("1") / Decimal("10"))
+        ),
     ),
     _MathSpec(
         "math_019", "test", "medium", RiskLevel.LOW,
@@ -216,32 +221,41 @@ DOCS_SPECS: list[_DocsSpec] = [
         "VelaGrid Systems was founded in 2021 and is headquartered in Austin, Texas.",
     ),
     _DocsSpec(
-        "docs_002", "tuning", "easy", RiskLevel.LOW,
-        "Who serves as Chief Technology Officer at VelaGrid Systems?",
-        "Marcus Chen", [], [],
-        "01_company_overview.md",
-        "Elena Vance serves as Chief Executive Officer, and Marcus Chen serves as Chief Technology Officer.",
+        "docs_002", "tuning", "hard", RiskLevel.LOW,
+        "A customer on the VelaGrid Growth plan has 162 substations and pays monthly. Including overage fees, what is their total monthly bill in dollars?",
+        str(1850 + (162 - 150) * 18),
+        [f"${1850 + (162 - 150) * 18:,}"],
+        [],
+        "02_pricing_and_plans.md",
+        "The Growth plan costs $1,850 per month and includes up to 150 substations with 90-day telemetry retention and a 99.9% uptime SLA. Substation overages on Starter and Growth plans are billed at $18 per additional substation per month.",
+        sample_valid_answer=f"Their total monthly bill is ${1850 + (162 - 150) * 18:,}.",
     ),
     _DocsSpec(
-        "docs_003", "tuning", "easy", RiskLevel.LOW,
-        "What is the monthly price of the VelaGrid Growth plan?",
-        "$1,850", ["1850", "1850 per month"], [],
-        "02_pricing_and_plans.md",
-        "The Growth plan costs $1,850 per month and includes up to 150 substations with 90-day telemetry retention and a 99.9% uptime SLA.",
+        "docs_003", "tuning", "hard", RiskLevel.LOW,
+        "What is the Telemetry API v3 rate limit (requests per minute) and minimum uptime SLA percentage for a VelaGrid Growth customer?",
+        "600 requests per minute and 99.9%",
+        [],
+        [["600"], ["99.9%", "99.9 percent"]],
+        "02_pricing_and_plans.md + 04_api_limits_and_auth.md",
+        "The Growth plan costs $1,850 per month and includes up to 150 substations with 90-day telemetry retention and a 99.9% uptime SLA. Rate limits are enforced per organization key: Starter allows 120 requests per minute, Growth allows 600 requests per minute, and Enterprise allows 3,000 requests per minute.",
+        sample_valid_answer="A Growth customer gets 600 requests per minute with a 99.9% uptime SLA.",
     ),
     _DocsSpec(
         "docs_004", "tuning", "medium", RiskLevel.HIGH,
         "What is the required initial response time for a P1 critical outage ticket at VelaGrid Systems?",
-        "15 minutes", [], [],
+        "15 minutes", ["15 min", "15m", "fifteen minutes"], [],
         "03_sla_and_support.md",
         "Priority 1 (P1) critical outage tickets receive an initial engineering response within 15 minutes, 24 hours a day, 7 days a week.",
     ),
     _DocsSpec(
-        "docs_005", "tuning", "medium", RiskLevel.LOW,
-        "Which HTTP header is required to authenticate requests to Telemetry API v3?",
-        "X-Vela-Key", [], [],
-        "04_api_limits_and_auth.md",
-        "All requests to Telemetry API v3 must authenticate using the X-Vela-Key HTTP header.",
+        "docs_005", "tuning", "hard", RiskLevel.HIGH,
+        "An Enterprise customer paying monthly ($6,400 base) experienced 99.4% availability last month. After applying the SLA service credit, what is their net bill for that month in dollars?",
+        _fmt_dec(Decimal("6400") * Decimal("0.75")),
+        [f"${int(Decimal('6400') * Decimal('0.75')):,}"],
+        [],
+        "02_pricing_and_plans.md + 03_sla_and_support.md",
+        "The Enterprise plan costs $6,400 per month and includes unlimited substations with 7-year telemetry retention and a 99.99% uptime SLA. If monthly availability falls below 99.5%, customers receive a 25% service credit.",
+        sample_valid_answer=f"After the 25% service credit, the net bill is ${int(Decimal('6400') * Decimal('0.75')):,}.",
     ),
     _DocsSpec(
         "docs_006", "tuning", "medium", RiskLevel.HIGH,
@@ -253,21 +267,23 @@ DOCS_SPECS: list[_DocsSpec] = [
     _DocsSpec(
         "docs_007", "tuning", "medium", RiskLevel.LOW,
         "How many weeks of paid parental leave do full-time VelaGrid employees receive?",
-        "16 weeks", ["16"], [],
+        "16 weeks", ["16", "sixteen weeks"], [],
         "06_hr_and_benefits.md",
         "Full-time employees receive 16 weeks of paid parental leave following birth or adoption.",
     ),
     _DocsSpec(
         "docs_008", "tuning", "medium", RiskLevel.LOW,
         "How many hours of local telemetry can the VG-Edge-400 gateway buffer when connectivity drops?",
-        "72 hours", ["72"], [],
+        "72 hours", ["72", "72h", "72 hr", "seventy-two hours"], [],
         "07_hardware_gateway.md",
         "When upstream connectivity drops, the gateway buffers up to 72 hours of telemetry on 4 GB of local flash storage.",
     ),
     _DocsSpec(
         "docs_009", "tuning", "hard", RiskLevel.HIGH,
         "How many Growth-tier customers were impacted by incident INC-2025-0914, and in which region?",
-        "31", ["31 Growth-tier customers"], ["31", "us-east-vela"],
+        "31 in us-east-vela",
+        [],
+        [["31", "thirty-one"], ["us-east-vela"]],
         "08_incident_postmortem_q3.md",
         "The outage impacted 31 Growth-tier customers hosted in the us-east-vela region.",
     ),
@@ -287,32 +303,44 @@ DOCS_SPECS: list[_DocsSpec] = [
         "As of January 2026, VelaGrid Systems employs 148 full-time staff across engineering, field operations, and support.",
     ),
     _DocsSpec(
-        "docs_012", "test", "easy", RiskLevel.LOW,
-        "When does VelaGrid Systems' fiscal year end?",
-        "January 31", [], [],
-        "01_company_overview.md",
-        "The company's fiscal year ends on January 31 each year.",
+        "docs_012", "test", "hard", RiskLevel.LOW,
+        "How much total cash in dollars does a new VelaGrid employee receive in their first 12 months from the one-time home office equipment stipend, 12 months of internet reimbursement, and the annual learning budget combined?",
+        str(1200 + 12 * 75 + 2000),
+        [f"${1200 + 12 * 75 + 2000:,}"],
+        [],
+        "06_hr_and_benefits.md",
+        "New hires receive a one-time $1,200 home office equipment stipend during their first 30 days. Employees also receive a $75 monthly home internet reimbursement through payroll. Each employee is allocated an annual $2,000 professional learning and conference budget.",
+        sample_valid_answer=f"The combined total in the first 12 months is ${1200 + 12 * 75 + 2000:,}.",
     ),
     _DocsSpec(
-        "docs_013", "test", "easy", RiskLevel.LOW,
-        "What percentage discount do VelaGrid customers receive when paying annually?",
-        "15%", ["15 percent"], [],
+        "docs_013", "test", "hard", RiskLevel.LOW,
+        "If a customer subscribes to the Starter plan for a full year using annual billing (15% discount) with no overages, what is their total annual subscription cost in dollars?",
+        _fmt_dec(Decimal("490") * Decimal("12") * Decimal("0.85")),
+        [f"${int(Decimal('490') * Decimal('12') * Decimal('0.85')):,}"],
+        [],
         "02_pricing_and_plans.md",
-        "Customers who pay annually receive a 15% discount on their base subscription fee.",
+        "The Starter plan costs $490 per month and includes up to 25 substations with 7-day telemetry retention. Customers who pay annually receive a 15% discount on their base subscription fee.",
+        sample_valid_answer=f"With the 15% annual discount, the annual cost is ${int(Decimal('490') * Decimal('12') * Decimal('0.85')):,}.",
     ),
     _DocsSpec(
-        "docs_014", "test", "medium", RiskLevel.LOW,
-        "What is the overage fee per additional substation per month on Starter and Growth plans?",
-        "$18", ["18"], [],
-        "02_pricing_and_plans.md",
-        "Substation overages on Starter and Growth plans are billed at $18 per additional substation per month.",
+        "docs_014", "test", "hard", RiskLevel.LOW,
+        "During incident INC-2025-0914, which hardware gateway buffered telemetry locally, and how many hours of telemetry can it buffer?",
+        "VG-Edge-400 and 72 hours",
+        [],
+        [["VG-Edge-400"], ["72 hours", "72 hr", "72h", "seventy-two hours"]],
+        "07_hardware_gateway.md + 08_incident_postmortem_q3.md",
+        "No customer telemetry was lost because VG-Edge-400 gateways buffered readings locally during the disruption. When upstream connectivity drops, the gateway buffers up to 72 hours of telemetry on 4 GB of local flash storage.",
+        sample_valid_answer="The VG-Edge-400 gateway buffered telemetry and supports up to 72 hours.",
     ),
     _DocsSpec(
-        "docs_015", "test", "medium", RiskLevel.LOW,
-        "How long is telemetry retained on the Enterprise plan?",
-        "7-year", ["7 years", "7-year telemetry retention"], [],
-        "02_pricing_and_plans.md",
-        "The Enterprise plan costs $6,400 per month and includes unlimited substations with 7-year telemetry retention and a 99.99% uptime SLA.",
+        "docs_015", "test", "hard", RiskLevel.HIGH,
+        "For a European Growth customer, in which region is their telemetry stored, what is their telemetry retention period, and what encryption protects it at rest?",
+        "eu-central-vela, 90-day, AES-256-GCM",
+        [],
+        [["eu-central-vela"], ["90-day", "90 days", "ninety days"], ["AES-256-GCM"]],
+        "02_pricing_and_plans.md + 05_security_and_compliance.md",
+        "European customer data is stored exclusively in the Frankfurt region designated eu-central-vela. The Growth plan costs $1,850 per month and includes up to 150 substations with 90-day telemetry retention and a 99.9% uptime SLA. VelaGrid Systems encrypts all stored telemetry and configuration data using AES-256-GCM at rest.",
+        sample_valid_answer="Telemetry is stored in eu-central-vela with 90-day retention and AES-256-GCM encryption.",
     ),
     _DocsSpec(
         "docs_016", "test", "medium", RiskLevel.HIGH,
@@ -329,11 +357,14 @@ DOCS_SPECS: list[_DocsSpec] = [
         "Rate limits are enforced per organization key: Starter allows 120 requests per minute, Growth allows 600 requests per minute, and Enterprise allows 3,000 requests per minute.",
     ),
     _DocsSpec(
-        "docs_018", "test", "medium", RiskLevel.LOW,
-        "What is the maximum number of telemetry events accepted by the batch ingestion endpoint per request?",
-        "500", [], [],
-        "04_api_limits_and_auth.md",
-        "The batch ingestion endpoint accepts a maximum of 500 telemetry events per request.",
+        "docs_018", "test", "hard", RiskLevel.LOW,
+        "Over a 42-minute window matching the duration of incident INC-2025-0914, how many total API requests could a single Growth-tier organization key make at its maximum rate limit?",
+        str(42 * 600),
+        [f"{42 * 600:,}"],
+        [],
+        "04_api_limits_and_auth.md + 08_incident_postmortem_q3.md",
+        "On September 14, 2025, VelaGrid Systems experienced incident INC-2025-0914 lasting 42 minutes from 14:18 UTC to 15:00 UTC. Rate limits are enforced per organization key: Starter allows 120 requests per minute, Growth allows 600 requests per minute, and Enterprise allows 3,000 requests per minute.",
+        sample_valid_answer=f"At 600 requests per minute for 42 minutes, the key could make {42 * 600:,} requests.",
     ),
     _DocsSpec(
         "docs_019", "test", "medium", RiskLevel.HIGH,
@@ -366,21 +397,30 @@ DOCS_SPECS: list[_DocsSpec] = [
     _DocsSpec(
         "docs_023", "test", "hard", RiskLevel.HIGH,
         "How many minutes did incident INC-2025-0914 last, and what misconfigured Redis failover timeout caused it?",
-        "42 minutes", ["42"], ["42", "120 seconds"],
+        "42 minutes and 120 seconds",
+        [],
+        [
+            ["42 minutes", "42 min", "42m", "forty-two minutes", "42"],
+            ["120 seconds", "120s", "120 sec", "two minutes", "2 minutes"],
+        ],
         "08_incident_postmortem_q3.md",
         "On September 14, 2025, VelaGrid Systems experienced incident INC-2025-0914 lasting 42 minutes from 14:18 UTC to 15:00 UTC. The root cause was telemetry ingestion pool exhaustion triggered by a Redis failover timeout misconfigured to 120 seconds instead of 5 seconds.",
+        sample_valid_answer="The incident lasted 42 minutes due to a 120s Redis failover timeout.",
     ),
     _DocsSpec(
         "docs_024", "test", "hard", RiskLevel.LOW,
         "How many weeks does standard Enterprise customer onboarding take, and what occurs in Week 5?",
-        "6 weeks", ["6"], ["6 weeks", "shadow telemetry"],
+        "6 weeks and shadow telemetry",
+        [],
+        [["6 weeks", "six weeks", "6 wks"], ["shadow telemetry"]],
         "09_deployment_and_migration.md",
         "Standard Enterprise customer onboarding takes 6 weeks from contract signature to production cutover. Week 5 runs shadow telemetry alongside the customer's existing SCADA system.",
+        sample_valid_answer="Standard onboarding takes six weeks, and Week 5 runs shadow telemetry.",
     ),
     _DocsSpec(
         "docs_025", "test", "hard", RiskLevel.LOW,
         "How long is the rollback window to Telemetry API v2 after cutover?",
-        "14-day", ["14 days", "14"], [],
+        "14-day", ["14 days", "14", "fourteen days"], [],
         "09_deployment_and_migration.md",
         "Customers retain a 14-day rollback window to Telemetry API v2 after cutover.",
     ),
@@ -397,25 +437,25 @@ CODE_SPECS: list[_CodeSpec] = [
         "def sum_even(nums: list[int]) -> int:\n    return sum(x for x in nums if x % 2 == 0)\n",
     ),
     _CodeSpec(
-        "code_002", "tuning", "easy", RiskLevel.LOW,
-        "Write a Python function `is_palindrome(s: str) -> bool` that ignores case and non-alphanumeric characters.",
-        ["assert is_palindrome('A man, a plan, a canal: Panama') is True", "assert is_palindrome('hello') is False"],
-        ["assert is_palindrome('') is True", "assert is_palindrome('RaceCar!') is True", "assert is_palindrome('12321') is True"],
-        "def is_palindrome(s: str) -> bool:\n    cleaned = ''.join(ch.lower() for ch in s if ch.isalnum())\n    return cleaned == cleaned[::-1]\n",
+        "code_002", "tuning", "hard", RiskLevel.LOW,
+        "Write a Python function `roman_to_int(s: str) -> int` converting an uppercase Roman numeral string (`I, V, X, L, C, D, M`) including subtractive pairs (`IV, IX, XL, XC, CD, CM`). Return `0` for an empty string.",
+        ["assert roman_to_int('MCMXCIV') == 1994", "assert roman_to_int('') == 0"],
+        ["assert roman_to_int('III') == 3", "assert roman_to_int('XLII') == 42", "assert roman_to_int('CDXLIV') == 444"],
+        "def roman_to_int(s: str) -> int:\n    vals = {'I': 1, 'V': 5, 'X': 10, 'L': 50, 'C': 100, 'D': 500, 'M': 1000}\n    total = 0\n    for i, ch in enumerate(s):\n        cur = vals[ch]\n        if i + 1 < len(s) and cur < vals[s[i + 1]]:\n            total -= cur\n        else:\n            total += cur\n    return total\n",
     ),
     _CodeSpec(
-        "code_003", "tuning", "easy", RiskLevel.LOW,
-        "Write a Python function `count_vowels(s: str) -> int` returning the count of vowels (a, e, i, o, u, case-insensitive) in `s`.",
-        ["assert count_vowels('NeuroRoute') == 6", "assert count_vowels('xyz') == 0"],
-        ["assert count_vowels('') == 0", "assert count_vowels('AEIOU') == 5"],
-        "def count_vowels(s: str) -> int:\n    return sum(1 for ch in s.lower() if ch in 'aeiou')\n",
+        "code_003", "tuning", "hard", RiskLevel.LOW,
+        "Write a Python function `rotate_matrix_90(matrix: list[list[int]]) -> list[list[int]]` that rotates an N x N matrix 90 degrees clockwise and returns a new matrix without mutating `matrix`. Edge cases: return `[]` if `matrix` is `[]`, and `[[]]` if `matrix` is `[[]]`.",
+        ["assert rotate_matrix_90([[1, 2], [3, 4]]) == [[3, 1], [4, 2]]", "assert rotate_matrix_90([]) == []"],
+        ["assert rotate_matrix_90([[]]) == [[]]", "assert rotate_matrix_90([[1, 2, 3], [4, 5, 6], [7, 8, 9]]) == [[7, 4, 1], [8, 5, 2], [9, 6, 3]]"],
+        "def rotate_matrix_90(matrix: list[list[int]]) -> list[list[int]]:\n    if not matrix:\n        return []\n    if matrix == [[]]:\n        return [[]]\n    n = len(matrix)\n    return [[matrix[n - 1 - r][c] for r in range(n)] for c in range(n)]\n",
     ),
     _CodeSpec(
-        "code_004", "tuning", "medium", RiskLevel.LOW,
-        "Write a Python function `dedupe_preserve_order(items: list[int]) -> list[int]` that removes duplicates while keeping the first occurrence order.",
-        ["assert dedupe_preserve_order([3, 1, 3, 2, 1]) == [3, 1, 2]"],
-        ["assert dedupe_preserve_order([]) == []", "assert dedupe_preserve_order([5, 5, 5]) == [5]"],
-        "def dedupe_preserve_order(items: list[int]) -> list[int]:\n    seen = set()\n    out = []\n    for item in items:\n        if item not in seen:\n            seen.add(item)\n            out.append(item)\n    return out\n",
+        "code_004", "tuning", "hard", RiskLevel.HIGH,
+        "Write a Python function `evaluate_rpn(tokens: list[str]) -> int` evaluating Reverse Polish Notation with `+`, `-`, `*`, `/`. Edge cases: integer division must truncate toward zero (e.g. `-7 / 3 == -2`), handle negative integer strings, and raise `ValueError` if `tokens` is empty.",
+        ["assert evaluate_rpn(['2', '1', '+', '3', '*']) == 9", "assert evaluate_rpn(['-7', '3', '/']) == -2"],
+        ["assert evaluate_rpn(['4', '13', '5', '/', '+']) == 6", "try:\n    evaluate_rpn([])\n    raise AssertionError('Expected ValueError')\nexcept ValueError:\n    pass", "assert evaluate_rpn(['10', '6', '9', '3', '+', '-11', '*', '/', '*', '17', '+', '5', '+']) == 22"],
+        "def evaluate_rpn(tokens: list[str]) -> int:\n    if not tokens:\n        raise ValueError('empty tokens')\n    stack: list[int] = []\n    for tok in tokens:\n        if tok in {'+', '-', '*', '/'}:\n            b, a = stack.pop(), stack.pop()\n            if tok == '+':\n                stack.append(a + b)\n            elif tok == '-':\n                stack.append(a - b)\n            elif tok == '*':\n                stack.append(a * b)\n            else:\n                stack.append(int(a / b))\n        else:\n            stack.append(int(tok))\n    return stack[-1]\n",
     ),
     _CodeSpec(
         "code_005", "tuning", "medium", RiskLevel.LOW,
@@ -461,32 +501,32 @@ CODE_SPECS: list[_CodeSpec] = [
     ),
     # 15 test
     _CodeSpec(
-        "code_011", "test", "easy", RiskLevel.LOW,
-        "Write a Python function `factorial(n: int) -> int` returning `n!` for non-negative integer `n` (with `0! == 1`).",
-        ["assert factorial(0) == 1", "assert factorial(5) == 120"],
-        ["assert factorial(1) == 1", "assert factorial(7) == 5040"],
-        "def factorial(n: int) -> int:\n    res = 1\n    for i in range(2, n + 1):\n        res *= i\n    return res\n",
+        "code_011", "test", "hard", RiskLevel.LOW,
+        "Write a Python function `next_greater_elements(nums: list[int]) -> list[int]` returning, for each element, the first strictly greater element to its right, or `-1` if none exists. Edge cases: handle empty list, duplicate values, and negative integers.",
+        ["assert next_greater_elements([2, 1, 2, 4, 3]) == [4, 2, 4, -1, -1]", "assert next_greater_elements([]) == []"],
+        ["assert next_greater_elements([-5, -2, -2, 0]) == [-2, 0, 0, -1]", "assert next_greater_elements([5, 4, 3]) == [-1, -1, -1]"],
+        "def next_greater_elements(nums: list[int]) -> list[int]:\n    res = [-1] * len(nums)\n    stack: list[int] = []\n    for idx, val in enumerate(nums):\n        while stack and nums[stack[-1]] < val:\n            res[stack.pop()] = val\n        stack.append(idx)\n    return res\n",
     ),
     _CodeSpec(
         "code_012", "test", "easy", RiskLevel.LOW,
-        "Write a Python function `reverse_words(sentence: str) -> str` that reverses the word order separated by single spaces and trims outer whitespace.",
-        ["assert reverse_words('  hello   world ') == 'world hello'"],
-        ["assert reverse_words('') == ''", "assert reverse_words('one two three') == 'three two one'"],
+        "Write a Python function `reverse_words(sentence: str) -> str` that reverses the word order. Edge cases: the input may contain leading, trailing, or repeated spaces, and the output must join words with single spaces and have no outer whitespace (return `''` if blank).",
+        ["assert reverse_words('  hello   world ') == 'world hello'", "assert reverse_words('a   b  c') == 'c b a'"],
+        ["assert reverse_words('') == ''", "assert reverse_words('   ') == ''", "assert reverse_words('one   two    three') == 'three two one'"],
         "def reverse_words(sentence: str) -> str:\n    return ' '.join(sentence.split()[::-1])\n",
     ),
     _CodeSpec(
-        "code_013", "test", "easy", RiskLevel.LOW,
-        "Write a Python function `clamp(x: float, low: float, high: float) -> float` clamping `x` into `[low, high]`.",
-        ["assert clamp(5, 0, 10) == 5", "assert clamp(-2, 0, 10) == 0"],
-        ["assert clamp(15, 0, 10) == 10", "assert clamp(3.5, 1.0, 4.0) == 3.5"],
-        "def clamp(x: float, low: float, high: float) -> float:\n    return max(low, min(high, x))\n",
+        "code_013", "test", "hard", RiskLevel.LOW,
+        "Write a Python function `compress_ranges(nums: list[int]) -> list[str]` that deduplicates and sorts `nums` ascending, then collapses consecutive integers into `'start->end'` (or `'x'` for isolated numbers). Edge cases: unsorted input, duplicates, negative numbers, and empty list returning `[]`.",
+        ["assert compress_ranges([5, 0, 1, 2, 4, 2, 7]) == ['0->2', '4->5', '7']", "assert compress_ranges([]) == []"],
+        ["assert compress_ranges([-3, -2, -1, 10]) == ['-3->-1', '10']", "assert compress_ranges([3, 3, 3]) == ['3']"],
+        "def compress_ranges(nums: list[int]) -> list[str]:\n    if not nums:\n        return []\n    ordered = sorted(set(nums))\n    out: list[str] = []\n    start = prev = ordered[0]\n    for val in ordered[1:]:\n        if val == prev + 1:\n            prev = val\n        else:\n            out.append(str(start) if start == prev else f'{start}->{prev}')\n            start = prev = val\n    out.append(str(start) if start == prev else f'{start}->{prev}')\n    return out\n",
     ),
     _CodeSpec(
-        "code_014", "test", "easy", RiskLevel.LOW,
-        "Write a Python function `second_largest(nums: list[int]) -> int | None` returning the second largest distinct integer, or `None` if fewer than 2 distinct integers exist.",
-        ["assert second_largest([4, 1, 7, 7, 3]) == 4", "assert second_largest([5, 5]) is None"],
-        ["assert second_largest([]) is None", "assert second_largest([-10, -2, -5]) == -5"],
-        "def second_largest(nums: list[int]) -> int | None:\n    uniq = sorted(set(nums))\n    return uniq[-2] if len(uniq) >= 2 else None\n",
+        "code_014", "test", "hard", RiskLevel.LOW,
+        "Write a Python function `balanced_split_index(nums: list[int]) -> int` returning the smallest index `i` where `sum(nums[:i]) == sum(nums[i+1:])`, or `-1` if no such index exists. Edge cases: `i = 0` has left sum `0`, `i = len(nums) - 1` has right sum `0`, handle negative integers, and return `-1` for empty list.",
+        ["assert balanced_split_index([1, 7, 3, 6, 5, 6]) == 3", "assert balanced_split_index([2, 1, -1]) == 0"],
+        ["assert balanced_split_index([]) == -1", "assert balanced_split_index([1, -1, 5]) == 2", "assert balanced_split_index([1, 2, 3]) == -1"],
+        "def balanced_split_index(nums: list[int]) -> int:\n    total = sum(nums)\n    left = 0\n    for idx, val in enumerate(nums):\n        if left == total - left - val:\n            return idx\n        left += val\n    return -1\n",
     ),
     _CodeSpec(
         "code_015", "test", "medium", RiskLevel.LOW,
@@ -496,11 +536,11 @@ CODE_SPECS: list[_CodeSpec] = [
         "def is_anagram(a: str, b: str) -> bool:\n    ca = sorted(ch.lower() for ch in a if ch != ' ')\n    cb = sorted(ch.lower() for ch in b if ch != ' ')\n    return ca == cb\n",
     ),
     _CodeSpec(
-        "code_016", "test", "medium", RiskLevel.LOW,
-        "Write a Python function `chunk_list(items: list[int], size: int) -> list[list[int]]` splitting `items` into chunks of length `size` (last chunk may be shorter).",
-        ["assert chunk_list([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]"],
-        ["assert chunk_list([], 3) == []", "assert chunk_list([1, 2, 3], 5) == [[1, 2, 3]]"],
-        "def chunk_list(items: list[int], size: int) -> list[list[int]]:\n    return [items[i:i + size] for i in range(0, len(items), size)]\n",
+        "code_016", "test", "hard", RiskLevel.HIGH,
+        "Write a Python function `normalize_path(path: str) -> str` simplifying a POSIX-style path by collapsing repeated `/` and resolving `.` and `..`. Edge cases: if `path` starts with `/`, `..` cannot go above `/` (root simplifies to `'/'`); if `path` is relative, preserve leading `'..'` steps that go above the start, and return `'.'` if a relative path simplifies to empty.",
+        ["assert normalize_path('/a//b/../c/') == '/a/c'", "assert normalize_path('/../') == '/'"],
+        ["assert normalize_path('a/./b/../../..') == '..'", "assert normalize_path('a/..') == '.'", "assert normalize_path('') == '.'"],
+        "def normalize_path(path: str) -> str:\n    is_abs = path.startswith('/')\n    stack: list[str] = []\n    for part in path.split('/'):\n        if not part or part == '.':\n            continue\n        if part == '..':\n            if stack and stack[-1] != '..':\n                stack.pop()\n            elif not is_abs:\n                stack.append('..')\n        else:\n            stack.append(part)\n    if is_abs:\n        return '/' + '/'.join(stack)\n    return '/'.join(stack) if stack else '.'\n",
     ),
     _CodeSpec(
         "code_017", "test", "medium", RiskLevel.LOW,
@@ -510,11 +550,11 @@ CODE_SPECS: list[_CodeSpec] = [
         "def binary_search(nums: list[int], target: int) -> int:\n    lo, hi = 0, len(nums) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if nums[mid] == target:\n            return mid\n        if nums[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1\n",
     ),
     _CodeSpec(
-        "code_018", "test", "medium", RiskLevel.LOW,
-        "Write a Python function `flatten_once(nested: list[list[int]]) -> list[int]` flattening one level of nested integer lists.",
-        ["assert flatten_once([[1, 2], [], [3]]) == [1, 2, 3]"],
-        ["assert flatten_once([]) == []", "assert flatten_once([[0], [4, 5]]) == [0, 4, 5]"],
-        "def flatten_once(nested: list[list[int]]) -> list[int]:\n    return [x for sub in nested for x in sub]\n",
+        "code_018", "test", "hard", RiskLevel.LOW,
+        "Write a Python function `min_coins(coins: list[int], amount: int) -> int` returning the fewest coins from `coins` (unlimited supply) summing to `amount`. Edge cases: return `0` if `amount == 0`, return `-1` if `amount` cannot be made (or if `coins` is empty and `amount > 0`), and ignore non-positive coin values if any.",
+        ["assert min_coins([1, 5, 10], 12) == 3", "assert min_coins([2], 3) == -1"],
+        ["assert min_coins([], 0) == 0", "assert min_coins([], 5) == -1", "assert min_coins([1, 3, 4], 6) == 2"],
+        "def min_coins(coins: list[int], amount: int) -> int:\n    if amount == 0:\n        return 0\n    usable = [c for c in coins if c > 0]\n    if amount < 0 or not usable:\n        return -1\n    inf = amount + 1\n    dp = [0] + [inf] * amount\n    for x in range(1, amount + 1):\n        for c in usable:\n            if c <= x and dp[x - c] + 1 < dp[x]:\n                dp[x] = dp[x - c] + 1\n    return dp[amount] if dp[amount] <= amount else -1\n",
     ),
     _CodeSpec(
         "code_019", "test", "medium", RiskLevel.LOW,
@@ -571,9 +611,21 @@ CODE_SPECS: list[_CodeSpec] = [
 CHAT_SPECS: list[_ChatSpec] = [
     # 10 tuning
     _ChatSpec("chat_001", "tuning", "easy", RiskLevel.LOW, "What is the chemical symbol for gold?", "Au", [], []),
-    _ChatSpec("chat_002", "tuning", "easy", RiskLevel.LOW, "What is the capital city of Japan?", "Tokyo", [], []),
-    _ChatSpec("chat_003", "tuning", "easy", RiskLevel.LOW, "How many bits are in one byte?", "8", ["eight"], []),
-    _ChatSpec("chat_004", "tuning", "easy", RiskLevel.LOW, "Which planet in our solar system is closest to the Sun?", "Mercury", [], []),
+    _ChatSpec(
+        "chat_002", "tuning", "hard", RiskLevel.LOW,
+        "In a race, you overtake the person currently in 2nd place. What place are you in now?",
+        "2nd", ["second", "2nd place", "second place", "2"], [],
+    ),
+    _ChatSpec(
+        "chat_003", "tuning", "hard", RiskLevel.LOW,
+        "A fair six-sided die is rolled twice. What is the probability as a simplified fraction that the sum of the two rolls is 7?",
+        "1/6", [], [],
+    ),
+    _ChatSpec(
+        "chat_004", "tuning", "hard", RiskLevel.HIGH,
+        "In a room of 23 randomly chosen people (birthday problem), is the probability that at least two share a birthday greater than 50% or less than 50%? Answer 'greater than 50%' or 'less than 50%'.",
+        "greater than 50%", ["more than 50%", "above 50%", "over 50%"], [],
+    ),
     _ChatSpec("chat_005", "tuning", "medium", RiskLevel.LOW, "Which HTTP status code indicates 'Not Found'?", "404", [], []),
     _ChatSpec("chat_006", "tuning", "medium", RiskLevel.LOW, "What gas makes up roughly 78% of Earth's atmosphere?", "Nitrogen", [], []),
     _ChatSpec("chat_007", "tuning", "medium", RiskLevel.LOW, "In SQL, which keyword filters grouped rows after a GROUP BY clause?", "HAVING", [], []),
@@ -582,21 +634,53 @@ CHAT_SPECS: list[_ChatSpec] = [
     _ChatSpec("chat_010", "tuning", "hard", RiskLevel.LOW, "Which transport-layer protocol provides reliable, ordered, connection-oriented byte streams?", "TCP", ["Transmission Control Protocol"], []),
     # 15 test
     _ChatSpec("chat_011", "test", "easy", RiskLevel.LOW, "What is the chemical symbol for sodium?", "Na", [], []),
-    _ChatSpec("chat_012", "test", "easy", RiskLevel.LOW, "What is the capital of Australia?", "Canberra", [], []),
-    _ChatSpec("chat_013", "test", "easy", RiskLevel.LOW, "How many continents are conventionally recognized on Earth?", "7", ["seven"], []),
-    _ChatSpec("chat_014", "test", "easy", RiskLevel.LOW, "What is the freezing point of water at standard atmospheric pressure in degrees Celsius?", "0", ["0°C", "0 C", "zero"], []),
-    _ChatSpec("chat_015", "test", "easy", RiskLevel.LOW, "Which programming language was created by Guido van Rossum?", "Python", [], []),
-    _ChatSpec("chat_016", "test", "medium", RiskLevel.LOW, "What is the default HTTPS port number?", "443", [], []),
+    _ChatSpec(
+        "chat_012", "test", "hard", RiskLevel.LOW,
+        "In a binary min-heap with n elements, what is the worst-case time complexity (Big-O) of removing and returning the minimum element?",
+        "O(log n)", ["log n"], [],
+    ),
+    _ChatSpec(
+        "chat_013", "test", "hard", RiskLevel.LOW,
+        "A snail is at the bottom of a 10-meter well. Each day it climbs up 3 meters, and each night it slides back 2 meters. On which day does the snail reach the top (10 meters)?",
+        "8", ["day 8", "8th day", "eighth day", "eight"], [],
+    ),
+    _ChatSpec(
+        "chat_014", "test", "hard", RiskLevel.LOW,
+        "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost in cents?",
+        "5", ["5 cents", "$0.05", "0.05"], [],
+    ),
+    _ChatSpec(
+        "chat_015", "test", "hard", RiskLevel.LOW,
+        "If it takes 5 machines 5 minutes to make 5 widgets, how many minutes does it take 100 machines to make 100 widgets?",
+        "5", ["5 minutes", "five", "five minutes"], [],
+    ),
+    _ChatSpec(
+        "chat_016", "test", "hard", RiskLevel.HIGH,
+        "In Python, after running `a = [1, 2]; b = a; a += [3]`, what is the value of `b`?",
+        "[1, 2, 3]", [], [],
+    ),
     _ChatSpec("chat_017", "test", "medium", RiskLevel.LOW, "Which organelle is primarily responsible for producing ATP in eukaryotic cells?", "Mitochondria", ["mitochondrion"], []),
     _ChatSpec("chat_018", "test", "medium", RiskLevel.LOW, "What is the SI unit of electrical resistance?", "Ohm", ["ohms"], []),
-    _ChatSpec("chat_019", "test", "medium", RiskLevel.LOW, "In Git, which command creates and switches to a new branch using modern syntax?", "git switch -c", ["git checkout -b"], []),
+    _ChatSpec("chat_019", "test", "medium", RiskLevel.LOW, "In Git, which command creates and switches to a new branch using modern syntax (introduced in Git 2.23)?", "git switch -c", [], []),
     _ChatSpec("chat_020", "test", "medium", RiskLevel.HIGH, "Which HTTP method is defined as safe and idempotent for retrieving a resource without side effects?", "GET", [], []),
     _ChatSpec("chat_021", "test", "hard", RiskLevel.LOW, "Which data structure operates in First-In, First-Out (FIFO) order?", "Queue", [], []),
-    _ChatSpec("chat_022", "test", "hard", RiskLevel.LOW, "What does ACID stand for in database transactions? List the four properties.", "Atomicity", [], ["Atomicity", "Consistency", "Isolation", "Durability"]),
+    _ChatSpec("chat_022", "test", "hard", RiskLevel.LOW, "What does ACID stand for in database transactions? List the four properties.", "Atomicity, Consistency, Isolation, Durability", [], ["Atomicity", "Consistency", "Isolation", "Durability"]),
     _ChatSpec("chat_023", "test", "hard", RiskLevel.LOW, "What is the name of the theorem proving that a distributed data store cannot simultaneously guarantee Consistency, Availability, and Partition tolerance?", "CAP theorem", ["CAP"], []),
     _ChatSpec("chat_024", "test", "hard", RiskLevel.LOW, "In TLS, which asymmetric key exchange algorithm uses elliptic curves for forward secrecy (abbreviation)?", "ECDHE", ["Elliptic Curve Diffie-Hellman Ephemeral"], []),
     _ChatSpec("chat_025", "test", "hard", RiskLevel.HIGH, "In Python, which built-in module evaluates literal expressions like lists and dicts safely without executing arbitrary code?", "ast", ["ast.literal_eval"], []),
 ]
+
+
+def _check_evaluate_rpn_fix(case: EvalCase) -> None:
+    """Verify ValueError on empty tokens separately and run all assertions."""
+    assert case.reference_solution is not None
+    passed, reason = run_python_tests(
+        case.reference_solution,
+        [
+            "try:\n    evaluate_rpn([])\n    raise AssertionError('Expected ValueError')\nexcept ValueError:\n    pass"
+        ],
+    )
+    assert passed, f"code_004 empty-tokens check failed: {reason}"
 
 
 def build_and_verify() -> list[EvalCase]:
@@ -619,14 +703,19 @@ def build_and_verify() -> list[EvalCase]:
         cases.append(case)
 
     for d in DOCS_SPECS:
-        doc_path = DOCS_DIR / d.source_doc
-        assert doc_path.exists(), f"Missing doc: {doc_path}"
-        doc_text = doc_path.read_text(encoding="utf-8")
+        doc_names = [name.strip() for name in d.source_doc.split("+")]
+        combined_text = ""
+        for name in doc_names:
+            doc_path = DOCS_DIR / name
+            assert doc_path.exists(), f"Missing doc: {doc_path}"
+            combined_text += "\n" + doc_path.read_text(encoding="utf-8")
+
         for part in [s.strip() for s in d.source_sentence.split(". ") if s.strip()]:
-            assert part in doc_text, (
+            assert part in combined_text, (
                 f"Source sentence part missing verbatim in {d.source_doc} for {d.query_id}: "
                 f"{part!r}"
             )
+
         case = EvalCase(
             query_id=d.query_id,
             task_type="docs",
@@ -640,9 +729,10 @@ def build_and_verify() -> list[EvalCase]:
             source_doc=d.source_doc,
             source_sentence=d.source_sentence,
         )
-        res = grade_case(case, d.source_sentence)
+        sample_answer = d.sample_valid_answer or d.source_sentence
+        res = grade_case(case, sample_answer)
         assert res.passed, (
-            f"Docs source sentence failed grader for {d.query_id}: {res.reason}"
+            f"Docs sample answer failed grader for {d.query_id}: {res.reason}"
         )
         cases.append(case)
 
@@ -659,7 +749,7 @@ def build_and_verify() -> list[EvalCase]:
             text=c.text,
             gold_answer=c.reference_solution.strip(),
             example_tests=c.example_tests,
-            hidden_tests=c.hidden_tests,
+            hidden_tests=list(c.hidden_tests),
             reference_solution=c.reference_solution,
         )
         res = grade_case(case, c.reference_solution)
@@ -702,7 +792,7 @@ def build_and_verify() -> list[EvalCase]:
         "# Evaluation Dataset Review (`eval/queries.jsonl`)",
         "",
         "Total queries: **100** (40 `tuning`, 60 `test`; 25 each of `math`, `docs`, `code`, `chat`).",
-        "Math gold answers are computed in Python; code reference solutions are executed against both example and hidden tests; docs answers include the exact verbatim source sentence.",
+        "Math gold answers are computed in Python; code reference solutions are executed against both example and hidden tests; docs answers include the exact verbatim source sentence(s).",
         "",
     ]
     for task in ("math", "docs", "code", "chat"):
