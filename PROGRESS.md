@@ -8,15 +8,15 @@
 - **Phase 4**: Confidence checks, diagnosis dispatcher, diagnose-then-escalate controller; 23 unit tests passed.
 - **Phase 5**: Baselines, 9-path static Oracle, frozen 60-query `test` benchmark run once (`e523be2` tagged `phase5-frozen-pre-test`, results saved in `eval/results/`): `neuroroute` 50/60 (83.3%) vs `always-small` 56.7%, `always-medium` 61.7%, `fixed` 88.3%, `oracle` 96.7%, at 3.4x lower cost and 2.9x faster p50 latency than `fixed`.
 - **Phase 6**: FastAPI server ([app/api/main.py](file:///Users/sathwik/Development/new-project/app/api/main.py)), Streamlit dashboard ([ui/dashboard.py](file:///Users/sathwik/Development/new-project/ui/dashboard.py)), API/offline tests, and 3 non-eval demo queries run twice each.
-- **Phase 7**:
-  - Implemented Tesseract OCR wrapper ([app/tools/ocr.py](file:///Users/sathwik/Development/new-project/app/tools/ocr.py)) with empty/unreadable output detection (`mean_confidence` + token check).
-  - Limited router/confidence edits strictly to `TaskType.IMAGE` (text-only behavior untouched; strong model remains unset): stops before model guessing on unreadable images with `low_confidence=True`, and routes math images to calculator verification.
-  - Added `POST /query/image` in [app/api/main.py](file:///Users/sathwik/Development/new-project/app/api/main.py) and image upload in [ui/dashboard.py](file:///Users/sathwik/Development/new-project/ui/dashboard.py).
-  - Updated [README.md](file:///Users/sathwik/Development/new-project/README.md) noting OCR-only multimodal scope (no vision/audio) and `phase5-frozen-pre-test` benchmark provenance.
-  - Verified unit tests (`pytest -v`: 31 passed in 14.03s) and live OCR check ([eval/check_phase7_ocr.py](file:///Users/sathwik/Development/new-project/eval/check_phase7_ocr.py)) across clear text, math, blank, and no-text photo images.
+- **Phase 7**: Tesseract OCR image input ([app/tools/ocr.py](file:///Users/sathwik/Development/new-project/app/tools/ocr.py)), image-only unreadable guardrails, `POST /query/image`, dashboard image upload; 31 tests passed + 4 live image checks passed.
+- **Phase 8**:
+  - Completed [README.md](file:///Users/sathwik/Development/new-project/README.md) with problem statement, diagnose-then-escalate design, Mermaid architecture diagram, requirement-to-file table, setup/run commands, saved test results (`phase5-frozen-pre-test`), and all honest limitations.
+  - Created [DEMO.md](file:///Users/sathwik/Development/new-project/DEMO.md) with 3-minute live walkthrough (easy, docs, high-risk, OCR image, benchmark) and likely judge Q&A.
+  - Verified clean git clone in `/tmp/neuroroute_clean_check` with a fresh Python 3.11 `.venv`: `pip install -r requirements.txt` succeeded, `pytest -v` passed **31/31**, and both `uvicorn` (`127.0.0.1:8000`) and `streamlit` (`127.0.0.1:8501`) started cleanly and returned HTTP 200 across `/health`, `/benchmark`, `/query`, and the dashboard UI.
+  - Verified zero `.env`, secrets, or `.db`/`.sqlite` files are committed in git (`git ls-files`).
 
 ## Broken / Blocked
 - None.
 
 ## Next
-- Phase 8: Complete [README.md](file:///Users/sathwik/Development/new-project/README.md), architecture diagram, and clean-setup demo script verification.
+- Ready for live hackathon demo!
