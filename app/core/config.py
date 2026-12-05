@@ -20,6 +20,7 @@ class OllamaConfig(BaseModel):
 
     base_url: str = "http://127.0.0.1:11434"
     keep_alive: str = "5m"
+    seed: int = 42
 
 
 class ModelConfig(BaseModel):
@@ -31,7 +32,8 @@ class ModelConfig(BaseModel):
     base_url: str | None = None
     cost_weight: float = Field(default=1.0, ge=0.0)
     timeout_s: float = Field(default=30.0, gt=0.0)
-    temperature: float = Field(default=0.2, ge=0.0, le=2.0)
+    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    seed: int | None = 42
 
 
 class BudgetConfig(BaseModel):
@@ -55,8 +57,23 @@ class AppConfig(BaseModel):
     ollama: OllamaConfig = Field(default_factory=OllamaConfig)
     models: dict[str, ModelConfig]
     budgets: dict[str, BudgetConfig]
+    escalation_orders: dict[str, list[str]] = Field(
+        default_factory=lambda: {
+            "math": ["small", "medium", "strong"],
+            "docs": ["small", "medium", "strong"],
+            "code": ["small", "medium", "strong"],
+            "chat": ["small", "medium", "strong"],
+            "image": ["small", "medium", "strong"],
+        }
+    )
     storage: StorageConfig = Field(default_factory=StorageConfig)
     strong_api_key: str | None = None
+
+    def get_escalation_order(self, task_type: str) -> list[str]:
+        """Return the configured model escalation sequence for a task type."""
+        return list(
+            self.escalation_orders.get(task_type, ["small", "medium", "strong"])
+        )
 
 
 def estimate_cost_units(model_key: str, total_tokens: int, config: AppConfig) -> float:

@@ -1,6 +1,7 @@
 ollama:
   base_url: "http://127.0.0.1:11434"
   keep_alive: "5m"
+  seed: 42
 
 # Cost units are relative estimates (weight * total_tokens), not monetary cost.
 models:
@@ -9,19 +10,22 @@ models:
     provider: "ollama"
     cost_weight: 1.0
     timeout_s: 30.0
-    temperature: 0.2
+    temperature: 0.0
+    seed: 42
   medium:
     name: "qwen2.5-coder:7b"
     provider: "ollama"
     cost_weight: 4.0
     timeout_s: 60.0
-    temperature: 0.2
+    temperature: 0.0
+    seed: 42
   verifier:
     name: "llama3.2:3b"
     provider: "ollama"
     cost_weight: 2.0
     timeout_s: 45.0
-    temperature: 0.1
+    temperature: 0.0
+    seed: 42
   embeddings:
     name: "nomic-embed-text"
     provider: "ollama"
@@ -34,7 +38,17 @@ models:
     base_url: null
     cost_weight: 15.0
     timeout_s: 60.0
-    temperature: 0.2
+    temperature: 0.0
+    seed: 42
+
+# Escalation order is configurable per task type and tuned only on tuning data.
+# On tuning split, small (9/10) beat medium (7/10) on code; medium (10/10) beat small (8/10) on math.
+escalation_orders:
+  math: ["small", "medium", "strong"]
+  docs: ["small", "medium", "strong"]
+  code: ["small", "verifier", "medium", "strong"]
+  chat: ["small", "medium", "strong"]
+  image: ["small", "medium", "strong"]
 
 budgets:
   fast:

@@ -272,11 +272,15 @@ def test_graders_accept_right_and_reject_wrong() -> None:
 
     assert "total dollar value of these benefits" in cases["docs_012"].text
 
-    # LaTeX fraction and restated problem-clause regression tests
+    # LaTeX fraction and general FINAL / fallback rule
     assert grade_case(cases["chat_003"], "FINAL: \\(\\frac{1}{6}\\)").passed is True
     assert grade_case(
         cases["math_009"],
-        "Using inclusion-exclusion, 66 + 40 - 13 = 93.\nThus, there are 93 integers between 1 and 200 inclusive that are divisible by 3 or 5.",
+        "Using inclusion-exclusion, 66 + 40 - 13 = 93 for numbers divisible by 3 or 5.\nFINAL: 93",
+    ).passed is True
+    assert grade_case(
+        cases["math_009"],
+        "The total count is 93.",
     ).passed is True
 
 

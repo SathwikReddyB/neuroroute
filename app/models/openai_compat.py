@@ -35,6 +35,7 @@ class OpenAICompatChatModel(BaseChatModel):
         *,
         system: str | None = None,
         temperature: float | None = None,
+        seed: int | None = None,
         max_tokens: int | None = None,
     ) -> ModelResponse:
         messages: list[dict[str, str]] = []
@@ -42,6 +43,7 @@ class OpenAICompatChatModel(BaseChatModel):
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
 
+        resolved_seed = seed if seed is not None else self._model_cfg.seed
         payload: dict[str, object] = {
             "model": self.model_name,
             "messages": messages,
@@ -49,6 +51,8 @@ class OpenAICompatChatModel(BaseChatModel):
                 temperature if temperature is not None else self._model_cfg.temperature
             ),
         }
+        if resolved_seed is not None:
+            payload["seed"] = resolved_seed
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
 

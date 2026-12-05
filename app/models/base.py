@@ -55,6 +55,7 @@ class BaseChatModel(ABC):
         *,
         system: str | None = None,
         temperature: float | None = None,
+        seed: int | None = None,
         max_tokens: int | None = None,
     ) -> ModelResponse:
         """Run a single non-streaming completion and return a ModelResponse."""

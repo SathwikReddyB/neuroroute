@@ -51,6 +51,7 @@ class OllamaChatModel(BaseChatModel):
         *,
         system: str | None = None,
         temperature: float | None = None,
+        seed: int | None = None,
         max_tokens: int | None = None,
     ) -> ModelResponse:
         messages: list[dict[str, str]] = []
@@ -58,10 +59,20 @@ class OllamaChatModel(BaseChatModel):
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
 
+        resolved_seed = (
+            seed
+            if seed is not None
+            else (
+                self._model_cfg.seed
+                if self._model_cfg.seed is not None
+                else self._app_cfg.ollama.seed
+            )
+        )
         options: dict[str, float | int] = {
             "temperature": (
                 temperature if temperature is not None else self._model_cfg.temperature
-            )
+            ),
+            "seed": resolved_seed,
         }
         if max_tokens is not None:
             options["num_predict"] = max_tokens

@@ -16,8 +16,10 @@ class _FakeOllamaClient:
 
     def __init__(self, exc: Exception | None = None) -> None:
         self._exc = exc
+        self.last_chat_kwargs: dict = {}
 
     def chat(self, **kwargs):
+        self.last_chat_kwargs = kwargs
         if self._exc:
             raise self._exc
         return SimpleNamespace(
@@ -44,6 +46,10 @@ def test_load_config_defaults_and_strong_disabled() -> None:
     assert cfg.models["verifier"].name == "llama3.2:3b"
     assert cfg.models["embeddings"].name == "nomic-embed-text"
     assert cfg.models["strong"].enabled is False
+    assert cfg.ollama.seed == 42
+    assert cfg.models["small"].temperature == 0.0
+    assert cfg.models["medium"].temperature == 0.0
+    assert "code" in cfg.escalation_orders
     assert set(cfg.budgets.keys()) == {"fast", "balanced", "careful"}
 
     registry = build_registry(cfg)
@@ -60,8 +66,11 @@ def test_estimate_cost_units() -> None:
 
 def test_ollama_chat_wrapper_logs_tokens_and_load_duration() -> None:
     cfg = load_config()
-    model = OllamaChatModel("small", cfg.models["small"], cfg, client=_FakeOllamaClient())
+    fake = _FakeOllamaClient()
+    model = OllamaChatModel("small", cfg.models["small"], cfg, client=fake)
     resp = model.generate("hi")
+    assert fake.last_chat_kwargs["options"]["temperature"] == 0.0
+    assert fake.last_chat_kwargs["options"]["seed"] == 42
     assert resp.success is True
     assert resp.timed_out is False
     assert resp.text == "hello world"

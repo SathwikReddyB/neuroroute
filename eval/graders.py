@@ -55,17 +55,11 @@ def _unwrap_latex(text: str) -> str:
 
 
 def _has_ambiguous_math_candidates(segment: str, gold_raw: str) -> bool:
-    stripped_problem_clauses = re.sub(
-        r"\b(?:divisible\s+by|multiples?\s+of|between|from)\s+[^.;]+",
-        "",
-        segment,
-        flags=re.IGNORECASE,
-    )
-    if "±" in stripped_problem_clauses:
+    if "±" in segment:
         return True
     for left, right in re.findall(
         r"([-+]?\d+(?:,\d{3})*(?:\.\d+)?%?)\s*(?:\bor\b|/)\s*([-+]?\d+(?:,\d{3})*(?:\.\d+)?%?)",
-        stripped_problem_clauses,
+        segment,
         flags=re.IGNORECASE,
     ):
         v1 = _parse_numeric_token(left)
@@ -73,13 +67,13 @@ def _has_ambiguous_math_candidates(segment: str, gold_raw: str) -> bool:
         if v1 is not None and v2 is not None and abs(v1 - v2) > 1e-9:
             if re.search(
                 rf"{re.escape(left)}\s+(?:or|/)\s+{re.escape(right)}",
-                stripped_problem_clauses,
+                segment,
                 re.I,
             ):
                 return True
     if re.search(
         r"\b(?:either|between)\s+[-+]?\$?\d+(?:,\d{3})*(?:\.\d+)?\s+(?:or|and)\s+[-+]?\$?\d+",
-        stripped_problem_clauses,
+        segment,
         flags=re.IGNORECASE,
     ):
         return True
@@ -122,17 +116,11 @@ def extract_final_number(text: str, gold_raw: str = "") -> float | None:
                 if val is not None:
                     return val
 
-    cleaned_fallback = re.sub(
-        r"\b(?:divisible\s+by|multiples?\s+of|between|from)\s+[^.;\n]+",
-        "",
-        target,
-        flags=re.IGNORECASE,
-    )
-    last_lines = [ln.strip() for ln in cleaned_fallback.splitlines() if ln.strip()]
+    last_lines = [ln.strip() for ln in target.splitlines() if ln.strip()]
     if last_lines and _has_ambiguous_math_candidates(last_lines[-1], gold_raw):
         return None
 
-    all_nums = _NUMBER_PATTERN.findall(cleaned_fallback) or _NUMBER_PATTERN.findall(target)
+    all_nums = _NUMBER_PATTERN.findall(target)
     for candidate in reversed(all_nums):
         val = _parse_numeric_token(candidate)
         if val is not None:
